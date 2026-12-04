@@ -22,7 +22,7 @@ final class ListSwitchingUITests: XCTestCase {
         switchTo("Past")
         XCTAssertTrue(card("Board game night").waitForExistence(timeout: 5))
         assertForwardTitleIsVisible()
-        XCTAssertTrue(app.buttons["Add New Event"].isHittable)
+        XCTAssertTrue(app.buttons["persistent-add-event"].isHittable)
         XCTAssertFalse(future.exists)
         attach("Past list")
         switchTo("Future")
@@ -138,7 +138,7 @@ final class ListSwitchingUITests: XCTestCase {
             if scrollUpUntilOffscreen([firstFuture]) { break }
             app.buttons["Scroll to top"].tap()
             assertAtTop(firstFuture, relativeTo: futureTop)
-            app.buttons["Add New Event"].tap()
+            app.buttons["persistent-add-event"].tap()
             let name = app.textFields["event-creation-name"]
             XCTAssertTrue(name.waitForExistence(timeout: 5))
             name.tap()
@@ -166,7 +166,7 @@ final class ListSwitchingUITests: XCTestCase {
             assertForwardTitleIsVisible()
             switchTo("Past")
             assertForwardTitleIsVisible()
-            XCTAssertTrue(app.buttons["Add New Event"].isHittable)
+            XCTAssertTrue(app.buttons["persistent-add-event"].isHittable)
             attach("\(profile) Past at largest text size")
             if profile == "archive-heavy" {
                 app.buttons["Select"].tap()
@@ -177,7 +177,7 @@ final class ListSwitchingUITests: XCTestCase {
                 cancel.tap()
             }
             switchTo("Future")
-            XCTAssertTrue(app.buttons["Add New Event"].isHittable)
+            XCTAssertTrue(app.buttons["persistent-add-event"].isHittable)
             assertForwardTitleIsVisible()
             attach("\(profile) Future at largest text size")
         }

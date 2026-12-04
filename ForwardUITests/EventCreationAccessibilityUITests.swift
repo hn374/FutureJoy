@@ -7,7 +7,7 @@ final class EventCreationAccessibilityUITests: XCTestCase {
         let app = launch(.largest)
         let name = openCreation(app)
         XCTAssertTrue(name.isHittable, "A fresh draft must start at the name field")
-        XCTAssertFalse(app.buttons["Add New Event"].isHittable, "The sheet must block background Home actions")
+        XCTAssertFalse(app.buttons["persistent-add-event"].isHittable, "The sheet must block background Home actions")
         XCTAssertFalse(app.keyboards.firstMatch.exists)
 
         let create = app.buttons["Create Event"]
@@ -24,7 +24,7 @@ final class EventCreationAccessibilityUITests: XCTestCase {
         XCTAssertTrue(create.isEnabled)
         app.buttons["cancel-event-creation"].tap()
         XCTAssertTrue(name.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Add New Event"].isEnabled, "Home actions must return after Cancel")
+        XCTAssertTrue(app.buttons["persistent-add-event"].isEnabled, "Home actions must return after Cancel")
         XCTAssertFalse(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", title)).firstMatch.exists)
 
         let reopenedName = openCreation(app)
@@ -61,7 +61,7 @@ final class EventCreationAccessibilityUITests: XCTestCase {
     }
 
     private func openCreation(_ app: XCUIApplication) -> XCUIElement {
-        let add = app.buttons["Add New Event"]
+        let add = app.buttons["persistent-add-event"]
         XCTAssertTrue(add.waitForExistence(timeout: 10))
         add.tap()
 
