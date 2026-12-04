@@ -21,7 +21,7 @@ final class SimulatorSampleDataUITests: XCTestCase {
         app.alerts.buttons["Delete"].tap()
         selectProfile("Empty")
         XCTAssertFalse(card("Stargazing picnic").exists)
-        app.buttons["Add New Event"].tap()
+        app.buttons["persistent-add-event"].tap()
         let name = app.textFields["event-creation-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap()
@@ -103,7 +103,7 @@ final class SimulatorSampleDataUITests: XCTestCase {
         let title = "Normal sentinel \(UUID().uuidString.prefix(8))"
         app.launchArguments = []
         app.launch()
-        app.buttons["Add New Event"].tap()
+        app.buttons["persistent-add-event"].tap()
         let name = app.textFields["event-creation-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap()

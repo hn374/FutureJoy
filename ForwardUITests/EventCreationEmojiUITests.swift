@@ -88,7 +88,7 @@ final class EventCreationEmojiUITests: XCTestCase {
     }
 
     func testCreationRequiresNonblankTitleAndEnablesForToday() {
-        app.buttons["Add New Event"].tap()
+        app.buttons["persistent-add-event"].tap()
         let name = app.textFields["event-creation-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         let create = app.buttons["Create Event"]
@@ -103,7 +103,7 @@ final class EventCreationEmojiUITests: XCTestCase {
         dismissKeyboard()
         XCTAssertTrue(create.isEnabled, "Today's initial date must be accepted")
         app.buttons["cancel-event-creation"].tap()
-        XCTAssertTrue(app.buttons["Add New Event"].isEnabled)
+        XCTAssertTrue(app.buttons["persistent-add-event"].isEnabled)
         XCTAssertFalse(card("Cancelled valid draft").exists)
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Delete '")).count, 0)
     }
@@ -112,7 +112,7 @@ final class EventCreationEmojiUITests: XCTestCase {
         let suffix = UUID().uuidString.prefix(8)
         let title = "Draft fields \(suffix)"
         let updatedTitle = "Updated draft \(suffix)"
-        app.buttons["Add New Event"].tap()
+        app.buttons["persistent-add-event"].tap()
         let name = app.textFields["event-creation-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap()
@@ -175,7 +175,7 @@ final class EventCreationEmojiUITests: XCTestCase {
     @discardableResult
     private func openCreation(titlePrefix: String = "Emoji QA") -> String {
         let title = "\(titlePrefix) \(UUID().uuidString.prefix(8))"
-        app.buttons["Add New Event"].tap()
+        app.buttons["persistent-add-event"].tap()
         let name = app.textFields["event-creation-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap()

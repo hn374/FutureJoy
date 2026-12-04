@@ -11,8 +11,12 @@ import SwiftData
 struct HomeView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.self) private var environment
     @StateObject private var viewModel: EventListViewModel
     private let topAnchorID = "topAnchor"
+    private let floatingAddSize: CGFloat = 48
+    private let floatingAddPadding: CGFloat = 12
+    private let homeBackground = Color(red: 0.97, green: 0.97, blue: 0.98)
     
     init(modelContext: ModelContext) {
         _viewModel = StateObject(wrappedValue: EventListViewModel(modelContext: modelContext))
@@ -21,32 +25,8 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             ScrollViewReader { proxy in
-                ZStack {
-                    // Background
-                    Color(red: 0.97, green: 0.97, blue: 0.98)
-                        .ignoresSafeArea()
-                    
-                    VStack(spacing: 0) {
-                        headerView(scrollProxy: proxy)
-
-                        ScrollView {
-                            VStack(spacing: 0) {
-                                // Keep the header's scroll target at a non-lazy content origin.
-                                Color.clear
-                                    .frame(height: 0)
-                                    .id(topAnchorID)
-
-                                LazyVStack(spacing: 16) {
-                                    // Event List
-                                    eventList
-                                }
-                                .padding(.top, 16)
-                            }
-                            .padding(.horizontal, 20)
-                            .padding(.bottom, 32)
-                        }
-                        .id(viewModel.filter)
-                    }
+                GeometryReader { geometry in
+                    homeContent(scrollProxy: proxy, geometry: geometry)
                 }
                 .accessibilityHidden(viewModel.showingCreateEvent)
             }
@@ -58,9 +38,6 @@ struct HomeView: View {
                 .presentationSizing(.form)
                 .presentationBackground(Color(.systemBackground))
                 .interactiveDismissDisabled()
-            }
-            .overlay(alignment: .bottom) {
-                toastOverlay
             }
             .alert("Delete Event", isPresented: Binding(
                 get: { viewModel.pendingDeletion != nil },
@@ -85,14 +62,94 @@ struct HomeView: View {
             .toolbar(.hidden, for: .navigationBar)
         }
     }
-    
+
+    private func homeContent(scrollProxy: ScrollViewProxy, geometry: GeometryProxy) -> some View {
+        let showsFloatingAdd = usesFloatingAdd
+        let isLeftToRight = environment.layoutDirection == .leftToRight
+        let rightEdge: Edge.Set = isLeftToRight ? .trailing : .leading
+        let rightInset = showsFloatingAdd
+            ? (isLeftToRight ? geometry.safeAreaInsets.trailing : geometry.safeAreaInsets.leading)
+            : 0
+
+        return GeometryReader { display in
+            let buttonPadding = floatingAddPadding + (showsFloatingAdd ? cornerClearance(in: display, safeRightInset: rightInset) : 0)
+            let rightReservation = showsFloatingAdd ? max(0, floatingAddSize + buttonPadding - rightInset) : 0
+            let needsFooter = rightReservation > 0 && geometry.size.width - rightReservation < 375
+
+            ZStack {
+                VStack(spacing: 0) {
+                    headerView(scrollProxy: scrollProxy, showsHeaderAdd: !showsFloatingAdd)
+                    eventScrollView
+                        .padding(rightEdge, needsFooter ? 0 : rightReservation)
+                        .id(viewModel.filter)
+
+                    if needsFooter {
+                        Color.clear.frame(height: floatingAddSize + floatingAddPadding + 8)
+                    }
+                }
+                .overlay(alignment: .bottom) {
+                    toastOverlay(aboveFloatingAdd: showsFloatingAdd)
+                }
+                .safeAreaPadding(rightEdge, rightInset)
+
+                if showsFloatingAdd {
+                    addEventButton(isFloating: true)
+                        .padding(rightEdge, buttonPadding)
+                        .padding(.bottom, floatingAddPadding)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity,
+                               alignment: isLeftToRight ? .bottomTrailing : .bottomLeading)
+                }
+            }
+            .background {
+                homeBackground.ignoresSafeArea()
+            }
+        }
+        .ignoresSafeArea(.container, edges: showsFloatingAdd ? rightEdge : [])
+    }
+
+    private var eventScrollView: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                // Keep the header's scroll target at a non-lazy content origin.
+                Color.clear
+                    .frame(height: 0)
+                    .id(topAnchorID)
+
+                LazyVStack(spacing: 16) {
+                    eventList
+                }
+                .padding(.top, 16)
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 32)
+        }
+    }
+
+    private var usesFloatingAdd: Bool {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return false }
+
+        #if compiler(>=6.4)
+        let supportsSideBar = if #available(iOS 27.1, *) {
+            environment.toolbarVerticalEdge != nil
+        } else {
+            false
+        }
+        #else
+        let supportsSideBar = false
+        #endif
+
+        // The Duo's inner display stays regular in both orientations, including portrait.
+        let isRegularDisplay = environment.horizontalSizeClass == .regular && environment.verticalSizeClass == .regular
+        return supportsSideBar || isRegularDisplay
+    }
+
     // MARK: - Toast Overlay
-    private var toastOverlay: some View {
+    private func toastOverlay(aboveFloatingAdd: Bool) -> some View {
         Group {
             if let toast = viewModel.toast {
                 ToastBannerView(toast: toast)
                     .padding(.horizontal, 20)
-                    .padding(.bottom, 28)
+                    .padding(.bottom, 28 + (aboveFloatingAdd ? floatingAddSize : 0))
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .zIndex(2)
             }
@@ -100,7 +157,7 @@ struct HomeView: View {
     }
     
     // MARK: - Header View
-    private func headerView(scrollProxy: ScrollViewProxy) -> some View {
+    private func headerView(scrollProxy: ScrollViewProxy, showsHeaderAdd: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
                 StableHeaderLayout(spacing: 8) {
@@ -108,12 +165,12 @@ struct HomeView: View {
                         .accessibilitySortPriority(2)
                     leadingHeaderAction
                         .accessibilitySortPriority(3)
-                    trailingHeaderAction
+                    trailingHeaderActions(showsAdd: showsHeaderAdd)
                     maximumLeadingAction
                         .hidden()
                         .accessibilityHidden(true)
                         .allowsHitTesting(false)
-                    maximumTrailingActions
+                    maximumTrailingActions(showsAdd: showsHeaderAdd)
                         .hidden()
                         .accessibilityHidden(true)
                         .allowsHitTesting(false)
@@ -240,8 +297,7 @@ struct HomeView: View {
             .fixedSize(horizontal: true, vertical: false)
     }
 
-    @ViewBuilder
-    private var trailingHeaderAction: some View {
+    private func trailingHeaderActions(showsAdd: Bool) -> some View {
         HStack(spacing: 8) {
             if viewModel.isSelectionMode {
                 Button {
@@ -253,7 +309,9 @@ struct HomeView: View {
                 .accessibilityLabel("Trash")
                 .disabled(viewModel.selectedEventIDs.isEmpty)
             }
-            addEventButton
+            if showsAdd {
+                addEventButton(isFloating: false)
+            }
         }
     }
 
@@ -264,10 +322,12 @@ struct HomeView: View {
         }
     }
 
-    private var maximumTrailingActions: some View {
+    private func maximumTrailingActions(showsAdd: Bool) -> some View {
         HStack(spacing: 8) {
             trashLabel
-            addEventLabel
+            if showsAdd {
+                addEventLabel
+            }
         }
         .fixedSize()
     }
@@ -279,14 +339,41 @@ struct HomeView: View {
     }
 
     // MARK: - Add Event Button
-    private var addEventButton: some View {
+    private func cornerClearance(in geometry: GeometryProxy, safeRightInset: CGFloat) -> CGFloat {
+        #if compiler(>=6.4)
+        if #available(iOS 27.1, *) {
+            // On Duo, the status area can inset the entire edge even when the bottom corner is clear.
+            let buttonFrame = CGRect(
+                x: geometry.size.width - floatingAddSize - floatingAddPadding,
+                y: geometry.size.height - floatingAddSize - floatingAddPadding,
+                width: floatingAddSize,
+                height: floatingAddSize
+            )
+            let occlusions = geometry.reservedRegions(kind: .occlusion, layoutDirectionBehavior: .fixed)
+            if !occlusions.contains(where: { $0.frame.intersects(buttonFrame) }) { return 0 }
+        }
+        #endif
+        return safeRightInset
+    }
+
+    private func addEventButton(isFloating: Bool) -> some View {
         Button {
             viewModel.showingCreateEvent = true
         } label: {
-            addEventLabel
+            if isFloating {
+                Image(systemName: "plus")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: floatingAddSize, height: floatingAddSize)
+                    .background(Color(red: 0.36, green: 0.30, blue: 0.82), in: Circle())
+                    .contentShape(Rectangle())
+            } else {
+                addEventLabel
+            }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Add New Event")
+        .accessibilityLabel("Add Event")
+        .accessibilityIdentifier("persistent-add-event")
     }
 
     private var addEventLabel: some View {
@@ -316,7 +403,6 @@ struct HomeView: View {
                     .buttonStyle(.plain)
                     .foregroundStyle(Color(red: 0.45, green: 0.40, blue: 0.95))
                     .background(.white, in: RoundedRectangle(cornerRadius: 18))
-                    .accessibilityLabel("Add Event")
                     .accessibilityIdentifier("inline-add-event")
                 }
             } else {

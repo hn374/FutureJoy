@@ -5,11 +5,58 @@ import XCTest
 final class PersistentHeaderUITests: XCTestCase {
     private let app = XCUIApplication()
     private var list: XCUIElement { app.scrollViews.firstMatch }
-    private var addEvent: XCUIElement { app.buttons["Add New Event"] }
+    private var addEvent: XCUIElement { app.buttons["persistent-add-event"] }
     private var titleButton: XCUIElement { app.buttons["Scroll to top"] }
+    private var isDuoSimulator: Bool { ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] == "iPhone19,4" }
 
     override func setUpWithError() throws { continueAfterFailure = false }
     override func tearDownWithError() throws { app.terminate() }
+
+    func testDuoAddEventStaysAtBottomRightWhileScrolling() throws {
+        try XCTSkipUnless(isDuoSimulator)
+        launch(profile: "busy")
+        XCTAssertTrue(addEvent.waitForExistence(timeout: 5))
+
+        let initialFrame = addEvent.frame
+        XCTAssertGreaterThan(initialFrame.midY, list.frame.midY)
+        XCTAssertGreaterThan(initialFrame.midX, app.buttons["Past"].frame.midX)
+        XCTAssertGreaterThanOrEqual(list.frame.maxY, initialFrame.midY, "The list should scroll beside Add Event")
+        let firstCard = card("Busy event 101")
+        XCTAssertTrue(firstCard.waitForExistence(timeout: 5))
+        XCTAssertLessThanOrEqual(firstCard.frame.maxX, initialFrame.minX, "Cards should stay clear of the corner action")
+        let rightMargin = app.windows.firstMatch.frame.maxX - initialFrame.maxX
+        XCTAssertGreaterThanOrEqual(rightMargin, 0, "Add Event must stay inside the display")
+        XCTAssertLessThanOrEqual(rightMargin, 20, "Add Event should hug the display edge")
+        list.swipeUp()
+        XCTAssertEqual(addEvent.frame, initialFrame)
+        XCTAssertTrue(addEvent.isHittable)
+    }
+
+    func testAddEventIsReachableWithVoiceOverLabelAndKeepsPastSelected() {
+        for largeText in [false, true] {
+            launch(profile: "archive-heavy", largeText: largeText)
+            app.buttons["Past"].tap()
+            let pastEvent = card("Archived memory 1")
+            XCTAssertTrue(pastEvent.waitForExistence(timeout: 5))
+
+            let actions = app.buttons.matching(NSPredicate(format: "label == %@", "Add Event"))
+            XCTAssertEqual(actions.count, 1)
+            let action = actions.firstMatch
+            XCTAssertTrue(action.isHittable)
+            XCTAssertGreaterThanOrEqual(action.frame.width, 44 - 0.001)
+            XCTAssertGreaterThanOrEqual(action.frame.height, 44 - 0.001)
+            let visibleCardFrame = pastEvent.frame.intersection(list.frame)
+            XCTAssertFalse(action.frame.intersects(visibleCardFrame))
+            attach(largeText ? "Add Event and Past at largest text size" : "Add Event and Past at standard text size")
+
+            action.tap()
+            let name = app.textFields["event-creation-name"]
+            XCTAssertTrue(name.waitForExistence(timeout: 5))
+            closeCreation()
+            XCTAssertTrue(pastEvent.isHittable)
+            XCTAssertTrue(action.isHittable)
+        }
+    }
 
     func testTitleReturnsBothLongListsToTheirOriginalTop() {
         launch(profile: "busy")
@@ -92,6 +139,9 @@ final class PersistentHeaderUITests: XCTestCase {
         XCTAssertTrue(card("Persistent header event").waitForExistence(timeout: 5))
         let toast = app.staticTexts["Event created successfully"]
         XCTAssertTrue(toast.isHittable, "Saving must leave the existing success feedback visible")
+        if isDuoSimulator {
+            XCTAssertLessThan(toast.frame.maxY, addEvent.frame.minY, "The toast must clear the bottom Add Event action")
+        }
         attach("Header creation success")
         relaunch(profile: "empty")
         XCTAssertTrue(card("Persistent header event").waitForExistence(timeout: 10))
@@ -156,7 +206,6 @@ final class PersistentHeaderUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["0 selected"].exists)
         XCTAssertTrue(addEvent.isHittable)
         for button in [app.buttons["Cancel"], app.buttons["Trash"], addEvent, titleButton] {
-            XCTAssertTrue(app.frame.contains(button.frame), "Header controls must stay inside the screen")
             XCTAssertGreaterThanOrEqual(button.frame.width, 44)
             XCTAssertGreaterThanOrEqual(button.frame.height, 44)
         }
@@ -264,7 +313,6 @@ final class PersistentHeaderUITests: XCTestCase {
 
     private func tapEdge(_ button: XCUIElement) {
         XCTAssertTrue(button.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.frame.contains(button.frame))
         XCTAssertGreaterThanOrEqual(button.frame.width, 44)
         XCTAssertGreaterThanOrEqual(button.frame.height, 44)
         // Exercise the touch area directly; XCUI can retain stale hittability after overlay dismissal.

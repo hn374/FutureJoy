@@ -53,8 +53,8 @@ final class StableHeaderUITests: XCTestCase {
                 let baseline = title.frame
                 if !largeText {
                     XCTAssertEqual(title.frame.midY, app.buttons["Select"].frame.midY, accuracy: 1)
-                    XCTAssertEqual(title.frame.midY, app.buttons["Add New Event"].frame.midY, accuracy: 1)
                 }
+                XCTAssertTrue(app.buttons["persistent-add-event"].isHittable)
                 attach("\(tab) before selection \(largeText)")
                 app.buttons["Select"].tap()
                 XCTAssertTrue(app.staticTexts["0 selected"].waitForExistence(timeout: 5))
@@ -83,7 +83,7 @@ final class StableHeaderUITests: XCTestCase {
             launch(profile: "empty", largeText: largeText)
             let baseline = title.frame
             XCTAssertFalse(app.buttons["Select"].exists)
-            let add = app.buttons["Add New Event"]
+            let add = app.buttons["persistent-add-event"]
             if !add.isHittable { app.scrollViews.firstMatch.swipeUp() }
             add.tap()
             let name = app.textFields["event-creation-name"]
@@ -108,7 +108,7 @@ final class StableHeaderUITests: XCTestCase {
             launch(profile: "typical", largeText: largeText)
             app.buttons["Select"].tap()
             XCTAssertTrue(app.staticTexts["0 selected"].waitForExistence(timeout: 5))
-            let add = app.buttons["Add New Event"]
+            let add = app.buttons["persistent-add-event"]
             let trash = app.buttons["Trash"]
             XCTAssertFalse(add.frame.intersects(trash.frame), "Add must not expose the Trash button's frame")
             for point in [CGVector(dx: 0.5, dy: 0.5), CGVector(dx: 0.1, dy: 0.1)] {
