@@ -9,6 +9,7 @@ import SwiftUI
 
 struct EventRowView: View {
     let event: Event
+    private let usesCompactLayout: Bool
     let onDelete: () -> Void
     let selectionMode: Bool
     let isSelected: Bool
@@ -16,12 +17,14 @@ struct EventRowView: View {
     
     init(
         event: Event,
+        usesCompactLayout: Bool = false,
         onDelete: @escaping () -> Void,
         selectionMode: Bool = false,
         isSelected: Bool = false,
         onToggleSelection: @escaping () -> Void = {}
     ) {
         self.event = event
+        self.usesCompactLayout = usesCompactLayout
         self.onDelete = onDelete
         self.selectionMode = selectionMode
         self.isSelected = isSelected
@@ -38,10 +41,12 @@ struct EventRowView: View {
         Self.dateFormatter.string(from: event.date)
     }
     
+    private var badgeSize: CGFloat { usesCompactLayout ? 72 : 100 }
+
     var body: some View {
-        HStack(alignment: .center, spacing: 16) {
+        HStack(alignment: .center, spacing: usesCompactLayout ? 10 : 16) {
             daysCounterBadge
-                .frame(width: 100, height: 100, alignment: .center)
+                .frame(width: badgeSize, height: badgeSize, alignment: .center)
             
             VStack(alignment: .leading, spacing: 8) {
                 // Top row: Emoji + Title + Delete / Select button
@@ -96,7 +101,7 @@ struct EventRowView: View {
             }
             .frame(maxHeight: .infinity, alignment: .center)
         }
-        .padding(20)
+        .padding(usesCompactLayout ? 12 : 20)
         .background(Color.white)
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .shadow(color: Color.black.opacity(0.04), radius: 8, x: 0, y: 2)
@@ -164,7 +169,7 @@ struct EventRowView: View {
             
             let view = VStack(spacing: 2) {
                 Text("\(value)")
-                    .font(.system(size: 36, weight: .bold))
+                    .font(.system(size: usesCompactLayout ? 28 : 36, weight: .bold))
                     .foregroundColor(.white)
                 
                 let label: String = {
@@ -179,7 +184,7 @@ struct EventRowView: View {
                     .font(.system(size: 14, weight: .medium))
                     .foregroundColor(.white.opacity(0.9))
             }
-            .frame(width: 100, height: 100)
+            .frame(width: badgeSize, height: badgeSize)
             .background(
                 LinearGradient(
                     gradient: Gradient(colors: [

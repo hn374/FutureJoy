@@ -14,8 +14,11 @@ struct HomeView: View {
     @Environment(\.self) private var environment
     @StateObject private var viewModel: EventListViewModel
     private let topAnchorID = "topAnchor"
-    private let floatingAddSize: CGFloat = 48
-    private let floatingAddPadding: CGFloat = 12
+    @ScaledMetric(relativeTo: .title3) private var duoSymbolSize: CGFloat = 20
+    private let duoActionSize: CGFloat = 48
+    private let duoActionSpacing: CGFloat = 4
+    private let duoGlassPadding: CGFloat = 2
+    private let duoEdgePadding: CGFloat = 12
     private let homeBackground = Color(red: 0.97, green: 0.97, blue: 0.98)
     
     init(modelContext: ModelContext) {
@@ -26,7 +29,7 @@ struct HomeView: View {
         NavigationStack {
             ScrollViewReader { proxy in
                 GeometryReader { geometry in
-                    homeContent(scrollProxy: proxy, geometry: geometry)
+                    homeContent(scrollProxy: proxy, safeGeometry: geometry)
                 }
                 .accessibilityHidden(viewModel.showingCreateEvent)
             }
@@ -63,51 +66,66 @@ struct HomeView: View {
         }
     }
 
-    private func homeContent(scrollProxy: ScrollViewProxy, geometry: GeometryProxy) -> some View {
-        let showsFloatingAdd = usesFloatingAdd
+    private func homeContent(scrollProxy: ScrollViewProxy, safeGeometry: GeometryProxy) -> some View {
+        let usesDuoToolbar = usesDuoHomeToolbar
         let isLeftToRight = environment.layoutDirection == .leftToRight
         let rightEdge: Edge.Set = isLeftToRight ? .trailing : .leading
-        let rightInset = showsFloatingAdd
-            ? (isLeftToRight ? geometry.safeAreaInsets.trailing : geometry.safeAreaInsets.leading)
+        let alignment: Alignment = isLeftToRight ? .bottomTrailing : .bottomLeading
+        // The folded display reserves its right edge for status controls above the toolbar.
+        let mayUseRightInset = usesDuoToolbar && environment.horizontalSizeClass == .compact
+        let rightInset = mayUseRightInset
+            ? (isLeftToRight ? safeGeometry.safeAreaInsets.trailing : safeGeometry.safeAreaInsets.leading)
             : 0
 
         return GeometryReader { display in
-            let buttonPadding = floatingAddPadding + (showsFloatingAdd ? cornerClearance(in: display, safeRightInset: rightInset) : 0)
-            let rightReservation = showsFloatingAdd ? max(0, floatingAddSize + buttonPadding - rightInset) : 0
-            let needsFooter = rightReservation > 0 && geometry.size.width - rightReservation < 375
+            let edgePadding = duoEdgePadding + toolbarCornerClearance(in: display, rightInset: rightInset)
+            let rightReservation = usesDuoToolbar ? max(0, duoToolbarWidth + edgePadding - rightInset) : 0
+            let usesCompactRows = usesDuoToolbar && safeGeometry.size.width - rightReservation < 375
 
-            ZStack {
+            ZStack(alignment: alignment) {
                 VStack(spacing: 0) {
-                    headerView(scrollProxy: scrollProxy, showsHeaderAdd: !showsFloatingAdd)
-                    eventScrollView
-                        .padding(rightEdge, needsFooter ? 0 : rightReservation)
+                    headerView(scrollProxy: scrollProxy, usesDuoHomeToolbar: usesDuoToolbar)
+                    eventScrollView(usesDuoToolbar: usesDuoToolbar, usesCompactRows: usesCompactRows)
                         .id(viewModel.filter)
-
-                    if needsFooter {
-                        Color.clear.frame(height: floatingAddSize + floatingAddPadding + 8)
-                    }
-                }
-                .overlay(alignment: .bottom) {
-                    toastOverlay(aboveFloatingAdd: showsFloatingAdd)
+                        .overlay(alignment: .bottom) {
+                            toastOverlay
+                        }
+                        .padding(rightEdge, rightReservation)
                 }
                 .safeAreaPadding(rightEdge, rightInset)
 
-                if showsFloatingAdd {
-                    addEventButton(isFloating: true)
-                        .padding(rightEdge, buttonPadding)
-                        .padding(.bottom, floatingAddPadding)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity,
-                               alignment: isLeftToRight ? .bottomTrailing : .bottomLeading)
+                if usesDuoToolbar {
+                    duoHomeToolbar
+                        .padding(rightEdge, edgePadding)
+                        .padding(.bottom, duoEdgePadding)
                 }
             }
             .background {
                 homeBackground.ignoresSafeArea()
             }
         }
-        .ignoresSafeArea(.container, edges: showsFloatingAdd ? rightEdge : [])
+        .ignoresSafeArea(.container, edges: rightInset > 0 ? rightEdge : [])
     }
 
-    private var eventScrollView: some View {
+    private func toolbarCornerClearance(in display: GeometryProxy, rightInset: CGFloat) -> CGFloat {
+        guard rightInset > 0 else { return 0 }
+
+        #if compiler(>=6.4)
+        if #available(iOS 27.1, *) {
+            let toolbarFrame = CGRect(
+                x: display.size.width - duoToolbarWidth - duoEdgePadding,
+                y: display.size.height - duoToolbarHeight - duoEdgePadding,
+                width: duoToolbarWidth,
+                height: duoToolbarHeight
+            )
+            let occlusions = display.reservedRegions(kind: .occlusion, layoutDirectionBehavior: .fixed)
+            if !occlusions.contains(where: { $0.frame.intersects(toolbarFrame) }) { return 0 }
+        }
+        #endif
+        return rightInset
+    }
+
+    private func eventScrollView(usesDuoToolbar: Bool, usesCompactRows: Bool) -> some View {
         ScrollView {
             VStack(spacing: 0) {
                 // Keep the header's scroll target at a non-lazy content origin.
@@ -116,7 +134,7 @@ struct HomeView: View {
                     .id(topAnchorID)
 
                 LazyVStack(spacing: 16) {
-                    eventList
+                    eventList(usesDuoToolbar: usesDuoToolbar, usesCompactRows: usesCompactRows)
                 }
                 .padding(.top, 16)
             }
@@ -125,7 +143,7 @@ struct HomeView: View {
         }
     }
 
-    private var usesFloatingAdd: Bool {
+    private var usesDuoHomeToolbar: Bool {
         guard UIDevice.current.userInterfaceIdiom == .phone else { return false }
 
         #if compiler(>=6.4)
@@ -144,12 +162,12 @@ struct HomeView: View {
     }
 
     // MARK: - Toast Overlay
-    private func toastOverlay(aboveFloatingAdd: Bool) -> some View {
+    private var toastOverlay: some View {
         Group {
             if let toast = viewModel.toast {
                 ToastBannerView(toast: toast)
                     .padding(.horizontal, 20)
-                    .padding(.bottom, 28 + (aboveFloatingAdd ? floatingAddSize : 0))
+                    .padding(.bottom, 28)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .zIndex(2)
             }
@@ -157,20 +175,20 @@ struct HomeView: View {
     }
     
     // MARK: - Header View
-    private func headerView(scrollProxy: ScrollViewProxy, showsHeaderAdd: Bool) -> some View {
+    private func headerView(scrollProxy: ScrollViewProxy, usesDuoHomeToolbar: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
                 StableHeaderLayout(spacing: 8) {
                     appTitle(scrollProxy: scrollProxy)
                         .accessibilitySortPriority(2)
-                    leadingHeaderAction
+                    leadingHeaderAction(showsSelect: !usesDuoHomeToolbar)
                         .accessibilitySortPriority(3)
-                    trailingHeaderActions(showsAdd: showsHeaderAdd)
-                    maximumLeadingAction
+                    trailingHeaderActions(showsAdd: !usesDuoHomeToolbar)
+                    maximumLeadingAction(showsSelect: !usesDuoHomeToolbar)
                         .hidden()
                         .accessibilityHidden(true)
                         .allowsHitTesting(false)
-                    maximumTrailingActions(showsAdd: showsHeaderAdd)
+                    maximumTrailingActions(showsAdd: !usesDuoHomeToolbar)
                         .hidden()
                         .accessibilityHidden(true)
                         .allowsHitTesting(false)
@@ -266,25 +284,33 @@ struct HomeView: View {
         .accessibilityAddTraits(.isHeader)
     }
 
-    @ViewBuilder
-    private var leadingHeaderAction: some View {
-        if viewModel.isSelectionMode {
-            Button {
-                viewModel.exitSelectionMode()
-            } label: {
-                headerTextLabel("Cancel")
+    private func leadingHeaderAction(showsSelect: Bool) -> some View {
+        ZStack {
+            if viewModel.isSelectionMode {
+                Button {
+                    viewModel.exitSelectionMode()
+                } label: {
+                    headerTextLabel("Cancel")
+                }
+                .buttonStyle(.plain)
+            } else if showsSelect {
+                if viewModel.events.isEmpty {
+                    headerTextLabel("Select")
+                        .hidden()
+                } else {
+                    Button {
+                        viewModel.enterSelectionMode()
+                    } label: {
+                        headerTextLabel("Select")
+                    }
+                    .buttonStyle(.plain)
+                }
+            } else {
+                Color.clear
+                    .frame(width: 0, height: 0)
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
             }
-            .buttonStyle(.plain)
-        } else if !viewModel.events.isEmpty {
-            Button {
-                viewModel.enterSelectionMode()
-            } label: {
-                headerTextLabel("Select")
-            }
-            .buttonStyle(.plain)
-        } else {
-            headerTextLabel("Select")
-                .hidden()
         }
     }
 
@@ -310,14 +336,16 @@ struct HomeView: View {
                 .disabled(viewModel.selectedEventIDs.isEmpty)
             }
             if showsAdd {
-                addEventButton(isFloating: false)
+                addEventButton { addEventLabel }
             }
         }
     }
 
-    private var maximumLeadingAction: some View {
+    private func maximumLeadingAction(showsSelect: Bool) -> some View {
         ZStack {
-            headerTextLabel("Select")
+            if showsSelect {
+                headerTextLabel("Select")
+            }
             headerTextLabel("Cancel")
         }
     }
@@ -338,38 +366,57 @@ struct HomeView: View {
             .contentShape(Rectangle())
     }
 
-    // MARK: - Add Event Button
-    private func cornerClearance(in geometry: GeometryProxy, safeRightInset: CGFloat) -> CGFloat {
-        #if compiler(>=6.4)
-        if #available(iOS 27.1, *) {
-            // On Duo, the status area can inset the entire edge even when the bottom corner is clear.
-            let buttonFrame = CGRect(
-                x: geometry.size.width - floatingAddSize - floatingAddPadding,
-                y: geometry.size.height - floatingAddSize - floatingAddPadding,
-                width: floatingAddSize,
-                height: floatingAddSize
-            )
-            let occlusions = geometry.reservedRegions(kind: .occlusion, layoutDirectionBehavior: .fixed)
-            if !occlusions.contains(where: { $0.frame.intersects(buttonFrame) }) { return 0 }
+    // MARK: - Home Actions
+    private var duoToolbarWidth: CGFloat { duoActionSize + 2 * duoGlassPadding }
+    private var duoToolbarHeight: CGFloat { 2 * duoActionSize + duoActionSpacing }
+
+    private var duoHomeToolbar: some View {
+        ZStack(alignment: .top) {
+            // Reserve the same footprint when Select is hidden, outside the button group.
+            Color.clear
+                .frame(width: duoToolbarWidth, height: duoToolbarHeight)
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
+
+            VStack(spacing: duoActionSpacing) {
+                addEventButton { duoActionSymbol("plus") }
+                if !viewModel.isSelectionMode {
+                    Button {
+                        viewModel.enterSelectionMode()
+                    } label: {
+                        duoActionSymbol("checkmark.circle")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Select")
+                    .accessibilityIdentifier("duo-select-events")
+                    .disabled(viewModel.events.isEmpty)
+                    .opacity(viewModel.events.isEmpty ? 0.45 : 1)
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .background {
+                Color.clear
+                    .frame(width: duoToolbarWidth)
+                    .glassEffect(.regular.tint(Color(white: 0.18).opacity(0.88)), in: .capsule)
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
+            }
         }
-        #endif
-        return safeRightInset
     }
 
-    private func addEventButton(isFloating: Bool) -> some View {
+    private func duoActionSymbol(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: min(duoSymbolSize, 32), weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: duoActionSize, height: duoActionSize)
+            .contentShape(Rectangle())
+    }
+
+    private func addEventButton<Label: View>(@ViewBuilder label: () -> Label) -> some View {
         Button {
             viewModel.showingCreateEvent = true
         } label: {
-            if isFloating {
-                Image(systemName: "plus")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: floatingAddSize, height: floatingAddSize)
-                    .background(Color(red: 0.36, green: 0.30, blue: 0.82), in: Circle())
-                    .contentShape(Rectangle())
-            } else {
-                addEventLabel
-            }
+            label()
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Add Event")
@@ -386,11 +433,19 @@ struct HomeView: View {
     }
 
     // MARK: - Event List
-    private var eventList: some View {
+    private func eventList(usesDuoToolbar: Bool, usesCompactRows: Bool) -> some View {
         Group {
             if viewModel.events.isEmpty {
                 if viewModel.filter == .past {
                     emptyPastState
+                } else if usesDuoToolbar {
+                    Text("No upcoming events yet")
+                        .font(.headline)
+                        .foregroundStyle(Color(red: 0.15, green: 0.15, blue: 0.2))
+                        .multilineTextAlignment(.center)
+                        .padding(16)
+                        .frame(maxWidth: .infinity, minHeight: 64)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 18))
                 } else {
                     Button {
                         viewModel.showingCreateEvent = true
@@ -410,6 +465,7 @@ struct HomeView: View {
                     if viewModel.isSelectionMode {
                         EventRowView(
                             event: event,
+                            usesCompactLayout: usesCompactRows,
                             onDelete: {},
                             selectionMode: true,
                             isSelected: viewModel.isSelected(event),
@@ -422,7 +478,7 @@ struct HomeView: View {
                         }
                     } else {
                         NavigationLink(value: event) {
-                            EventRowView(event: event) {
+                            EventRowView(event: event, usesCompactLayout: usesCompactRows) {
                                 viewModel.confirmDelete(event)
                             }
                         }

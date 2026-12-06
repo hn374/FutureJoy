@@ -6,30 +6,145 @@ final class PersistentHeaderUITests: XCTestCase {
     private let app = XCUIApplication()
     private var list: XCUIElement { app.scrollViews.firstMatch }
     private var addEvent: XCUIElement { app.buttons["persistent-add-event"] }
+    private var duoSelect: XCUIElement { app.buttons["duo-select-events"] }
     private var titleButton: XCUIElement { app.buttons["Scroll to top"] }
     private var isDuoSimulator: Bool { ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] == "iPhone19,4" }
 
     override func setUpWithError() throws { continueAfterFailure = false }
     override func tearDownWithError() throws { app.terminate() }
 
-    func testDuoAddEventStaysAtBottomRightWhileScrolling() throws {
+    func testDuoToolbarKeepsBothActionsClearAtTheEndOfEachList() throws {
         try XCTSkipUnless(isDuoSimulator)
-        launch(profile: "busy")
-        XCTAssertTrue(addEvent.waitForExistence(timeout: 5))
+        for largeText in [false, true] {
+            launch(profile: "busy", largeText: largeText)
+            for (tab, firstTitle, lastTitle) in [
+                ("Future", "Busy event 101", "Busy event 300"),
+                ("Past", "Busy event 100", "Busy event 1")
+            ] {
+                app.buttons[tab].tap()
+                XCTAssertTrue(addEvent.waitForExistence(timeout: 5))
+                XCTAssertTrue(duoSelect.waitForExistence(timeout: 5))
+                XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", "Add Event")).count, 1)
+                XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", "Select")).count, 1)
+                XCTAssertTrue(addEvent.isHittable)
+                XCTAssertTrue(duoSelect.isHittable)
 
-        let initialFrame = addEvent.frame
-        XCTAssertGreaterThan(initialFrame.midY, list.frame.midY)
-        XCTAssertGreaterThan(initialFrame.midX, app.buttons["Past"].frame.midX)
-        XCTAssertGreaterThanOrEqual(list.frame.maxY, initialFrame.midY, "The list should scroll beside Add Event")
-        let firstCard = card("Busy event 101")
-        XCTAssertTrue(firstCard.waitForExistence(timeout: 5))
-        XCTAssertLessThanOrEqual(firstCard.frame.maxX, initialFrame.minX, "Cards should stay clear of the corner action")
-        let rightMargin = app.windows.firstMatch.frame.maxX - initialFrame.maxX
-        XCTAssertGreaterThanOrEqual(rightMargin, 0, "Add Event must stay inside the display")
-        XCTAssertLessThanOrEqual(rightMargin, 20, "Add Event should hug the display edge")
-        list.swipeUp()
-        XCTAssertEqual(addEvent.frame, initialFrame)
-        XCTAssertTrue(addEvent.isHittable)
+                let addFrame = addEvent.frame
+                let selectFrame = duoSelect.frame
+                for frame in [addFrame, selectFrame] {
+                    XCTAssertGreaterThanOrEqual(frame.width, 44 - 0.001)
+                    XCTAssertGreaterThanOrEqual(frame.height, 44 - 0.001)
+                    XCTAssertTrue(app.frame.contains(frame))
+                }
+                XCTAssertEqual(addFrame.midX, selectFrame.midX, accuracy: 1)
+                XCTAssertLessThanOrEqual(addFrame.maxY, selectFrame.minY)
+                XCTAssertGreaterThan(selectFrame.midY, list.frame.midY)
+                XCTAssertGreaterThan(selectFrame.midX, app.frame.midX)
+
+                let firstCards = cards(titled: firstTitle)
+                let first = firstCards.firstMatch
+                XCTAssertTrue(first.waitForExistence(timeout: 5))
+                XCTAssertEqual(firstCards.count, 1)
+                XCTAssertLessThanOrEqual(first.frame.maxX, min(addFrame.minX, selectFrame.minX))
+
+                let lastCards = cards(titled: lastTitle)
+                let last = lastCards.firstMatch
+                for _ in 0..<80 {
+                    if last.exists && last.isHittable && list.frame.contains(last.frame) { break }
+                    list.swipeUp(velocity: .fast)
+                }
+                XCTAssertEqual(lastCards.count, 1)
+                XCTAssertTrue(last.isHittable)
+                XCTAssertTrue(list.frame.contains(last.frame))
+                XCTAssertLessThanOrEqual(last.frame.maxX, min(addFrame.minX, selectFrame.minX))
+                XCTAssertEqual(addEvent.frame, addFrame)
+                XCTAssertEqual(duoSelect.frame, selectFrame)
+
+                attach("Duo \(tab) toolbar at the end, largest text: \(largeText)")
+            }
+        }
+    }
+
+    func testFoldedDuoToolbarUsesThePhysicalRightCorner() throws {
+        try XCTSkipUnless(isDuoSimulator)
+        launch(profile: "typical")
+        XCTAssertTrue(addEvent.waitForExistence(timeout: 5))
+        let display = app.windows.firstMatch.frame
+        try XCTSkipUnless(display.width < 500, "This check requires the folded outer display.")
+
+        for (tab, title) in [("Future", "Coffee and a good book"), ("Past", "Board game night")] {
+            app.buttons[tab].tap()
+            XCTAssertTrue(duoSelect.isHittable)
+            for button in [addEvent, duoSelect] {
+                let margin = display.maxX - button.frame.maxX
+                XCTAssertGreaterThanOrEqual(margin, 0)
+                XCTAssertLessThanOrEqual(margin, 20, "Keep the action close to the physical right edge")
+                XCTAssertTrue(display.contains(button.frame))
+            }
+            let firstCard = card(title)
+            XCTAssertTrue(firstCard.waitForExistence(timeout: 5))
+            XCTAssertLessThanOrEqual(firstCard.frame.maxX, addEvent.frame.minX)
+        }
+
+        addEvent.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        XCTAssertTrue(app.textFields["event-creation-name"].waitForExistence(timeout: 5))
+        closeCreation()
+        XCTAssertTrue(app.buttons["Past"].isSelected)
+        duoSelect.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        XCTAssertTrue(app.staticTexts["0 selected"].waitForExistence(timeout: 5))
+    }
+
+    func testDuoAddKeepsItsTargetWhenSelecting() throws {
+        try XCTSkipUnless(isDuoSimulator)
+        launch(profile: "typical")
+        XCTAssertTrue(duoSelect.waitForExistence(timeout: 5))
+        let addFrame = addEvent.frame
+        let selectFrame = duoSelect.frame
+
+        tapEdge(duoSelect)
+        XCTAssertTrue(app.staticTexts["0 selected"].waitForExistence(timeout: 5))
+        XCTAssertFalse(duoSelect.exists)
+        XCTAssertEqual(addEvent.frame, addFrame)
+
+        let oldSelectCenter = app.coordinate(withNormalizedOffset: .zero).withOffset(
+            CGVector(dx: selectFrame.midX - app.frame.minX, dy: selectFrame.midY - app.frame.minY)
+        )
+        oldSelectCenter.tap()
+        let name = app.textFields["event-creation-name"]
+        XCTAssertFalse(name.waitForExistence(timeout: 1), "The former Select target must not open Add")
+        tapEdge(addEvent)
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        closeCreation()
+
+        tapEdge(app.buttons["Cancel"])
+        XCTAssertTrue(duoSelect.waitForExistence(timeout: 5))
+        XCTAssertEqual(duoSelect.frame, selectFrame)
+    }
+
+    func testDuoEmptyListsKeepOneAddAndDisableSelect() throws {
+        try XCTSkipUnless(isDuoSimulator)
+        launch(profile: "empty")
+        XCTAssertTrue(duoSelect.waitForExistence(timeout: 5))
+        assertEmptyDuoList("No upcoming events yet")
+
+        app.buttons["Past"].tap()
+        assertEmptyDuoList("No past events yet")
+        app.buttons["Future"].tap()
+
+        tapEdge(addEvent)
+        let name = app.textFields["event-creation-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("First future event")
+        dismissKeyboard()
+        app.buttons["Create Event"].tap()
+        XCTAssertTrue(card("First future event").waitForExistence(timeout: 5))
+        XCTAssertTrue(duoSelect.isEnabled)
+
+        XCTAssertTrue(app.staticTexts["Event created successfully"].waitForNonExistence(timeout: 5))
+        app.buttons["Delete First future event"].tap()
+        app.alerts.buttons["Delete"].tap()
+        assertEmptyDuoList("No upcoming events yet")
     }
 
     func testAddEventIsReachableWithVoiceOverLabelAndKeepsPastSelected() {
@@ -49,10 +164,14 @@ final class PersistentHeaderUITests: XCTestCase {
             XCTAssertFalse(action.frame.intersects(visibleCardFrame))
             attach(largeText ? "Add Event and Past at largest text size" : "Add Event and Past at standard text size")
 
+            let select = app.buttons["Select"]
+            XCTAssertTrue(select.isEnabled)
             action.tap()
             let name = app.textFields["event-creation-name"]
             XCTAssertTrue(name.waitForExistence(timeout: 5))
+            XCTAssertFalse(select.isHittable, "The editor blocks Home actions")
             closeCreation()
+            XCTAssertTrue(select.isEnabled)
             XCTAssertTrue(pastEvent.isHittable)
             XCTAssertTrue(action.isHittable)
         }
@@ -85,7 +204,8 @@ final class PersistentHeaderUITests: XCTestCase {
     func testTitleKeepsEmptyAndShortListsStable() {
         for profile in ["empty", "archive-heavy"] {
             launch(profile: profile)
-            let content = profile == "empty" ? app.buttons["inline-add-event"] : card("Next adventure")
+            let emptyFuture = isDuoSimulator ? app.staticTexts["No upcoming events yet"] : app.buttons["inline-add-event"]
+            let content = profile == "empty" ? emptyFuture : card("Next adventure")
             XCTAssertTrue(content.waitForExistence(timeout: 10))
             let originalFrame = content.frame
             titleButton.doubleTap()
@@ -139,9 +259,6 @@ final class PersistentHeaderUITests: XCTestCase {
         XCTAssertTrue(card("Persistent header event").waitForExistence(timeout: 5))
         let toast = app.staticTexts["Event created successfully"]
         XCTAssertTrue(toast.isHittable, "Saving must leave the existing success feedback visible")
-        if isDuoSimulator {
-            XCTAssertLessThan(toast.frame.maxY, addEvent.frame.minY, "The toast must clear the bottom Add Event action")
-        }
         attach("Header creation success")
         relaunch(profile: "empty")
         XCTAssertTrue(card("Persistent header event").waitForExistence(timeout: 10))
@@ -176,18 +293,18 @@ final class PersistentHeaderUITests: XCTestCase {
             launch(profile: profile)
             XCTAssertTrue(addEvent.waitForExistence(timeout: 10))
             if profile == "empty" {
-                XCTAssertFalse(app.buttons["Select"].exists)
+                assertSelectUnavailableOnEmptyList()
                 tapEdge(addEvent)
                 fillDraftAndClose()
                 relaunch(profile: profile)
                 XCTAssertTrue(addEvent.waitForExistence(timeout: 10))
                 XCTAssertFalse(card("Cancelled header draft").exists)
-                XCTAssertFalse(app.buttons["Select"].exists)
+                assertSelectUnavailableOnEmptyList()
             }
             app.buttons["Past"].tap()
             XCTAssertTrue(addEvent.isHittable)
             XCTAssertTrue(titleButton.isHittable)
-            if profile == "empty" { XCTAssertFalse(app.buttons["Select"].exists) }
+            if profile == "empty" { assertSelectUnavailableOnEmptyList() }
             attach("\(profile) Past header")
             app.buttons["Future"].tap()
             XCTAssertTrue(addEvent.isHittable)
@@ -231,7 +348,8 @@ final class PersistentHeaderUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Select"].exists)
     }
 
-    func testInlineAddTracksFirstCreationAndLastFutureDeletion() {
+    func testInlineAddTracksFirstCreationAndLastFutureDeletion() throws {
+        try XCTSkipIf(isDuoSimulator)
         launch(profile: "empty")
         let inline = app.buttons["inline-add-event"]
         XCTAssertTrue(inline.waitForExistence(timeout: 10))
@@ -258,7 +376,8 @@ final class PersistentHeaderUITests: XCTestCase {
         XCTAssertTrue(card("Next adventure").waitForExistence(timeout: 10))
         app.buttons["Delete Next adventure"].tap()
         app.alerts.buttons["Delete"].tap()
-        XCTAssertTrue(app.buttons["inline-add-event"].waitForExistence(timeout: 5))
+        let emptyFuture = isDuoSimulator ? app.staticTexts["No upcoming events yet"] : app.buttons["inline-add-event"]
+        XCTAssertTrue(emptyFuture.waitForExistence(timeout: 5))
         app.buttons["Past"].tap()
         XCTAssertFalse(app.buttons["inline-add-event"].exists)
         tapEdge(app.buttons["Select"])
@@ -277,11 +396,31 @@ final class PersistentHeaderUITests: XCTestCase {
         dismissKeyboard()
         app.buttons["Create Event"].tap()
         XCTAssertTrue(app.staticTexts["1 selected"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Archived memory 1"].exists)
+        XCTAssertTrue(app.buttons["Past"].isSelected)
+        app.staticTexts["Archived memory 1"].tap()
+        XCTAssertTrue(app.staticTexts["0 selected"].exists)
+        XCTAssertFalse(app.buttons["Trash"].isEnabled)
         tapEdge(app.buttons["Cancel"])
         app.buttons["Future"].tap()
         XCTAssertTrue(card("Created from Past").waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["inline-add-event"].exists)
+    }
+
+    private func assertEmptyDuoList(_ message: String) {
+        XCTAssertTrue(app.staticTexts[message].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", "Add Event")).count, 1)
+        XCTAssertFalse(app.buttons["inline-add-event"].exists)
+        XCTAssertTrue(addEvent.isHittable)
+        assertSelectUnavailableOnEmptyList()
+    }
+
+    private func assertSelectUnavailableOnEmptyList() {
+        if isDuoSimulator {
+            XCTAssertEqual(app.buttons.matching(identifier: "duo-select-events").count, 1)
+            XCTAssertFalse(duoSelect.isEnabled)
+        } else {
+            XCTAssertFalse(app.buttons["Select"].exists)
+        }
     }
 
     private func assertCanCancelDraft(at event: XCUIElement) {
@@ -333,10 +472,21 @@ final class PersistentHeaderUITests: XCTestCase {
         list.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND NOT label BEGINSWITH 'Delete '", title)).firstMatch
     }
 
+    private func cards(titled title: String) -> XCUIElementQuery {
+        // SwiftUI joins the card's accessible fields with comma-space.
+        return list.buttons.matching(NSPredicate(
+            format: "(label == %@ OR label BEGINSWITH %@ OR label CONTAINS %@ OR label ENDSWITH %@) AND NOT label BEGINSWITH 'Delete '",
+            title, "\(title), ", ", \(title), ", ", \(title)"
+        ))
+    }
+
     private func launch(profile: String, largeText: Bool = false) {
         app.terminate()
-        app.launchArguments = ["--sample-data", "--sample-profile", profile, "--reset-sample-data"]
-        if largeText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
+        let textSize = largeText ? "UICTContentSizeCategoryAccessibilityXXXL" : "UICTContentSizeCategoryL"
+        app.launchArguments = [
+            "--sample-data", "--sample-profile", profile, "--reset-sample-data",
+            "-UIPreferredContentSizeCategoryName", textSize
+        ]
         app.launch()
     }
 

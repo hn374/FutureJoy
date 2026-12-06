@@ -32,23 +32,23 @@ flowchart LR
     Past --> Detail
 ```
 
-Tap **Add Event** to open the event form. On iPhone Duo, the **+** stays near the
-display's lower-right corner. The cards scroll alongside it when the display has
-room for both. Compact windows reserve a row below the cards if the button would
-otherwise cover them. Other compact iPhones use
-**+ Add** in the header. The action stays available while scrolling in both
-Future and Past, including selection mode. An inline **Add New Event** button also appears when Future has
-no events, even if Past contains events; it disappears after the first creation
-and returns after the last Future event is removed. Past retains its distinct
-empty-state message. Both Add controls open the same creation form.
+Tap **Add Event** to open the event form. On iPhone Duo, a compact Liquid Glass
+toolbar has **+** above **Select** at the lower right. On the folded display it
+sits near the physical right edge when the corner below the status controls is
+clear. Event cards scroll beside it and use tighter spacing on narrow Duo
+displays. Both actions are available from Future and Past, and Select is
+disabled when the active list is empty. The **+** stays
+in place during selection. Other iPhones use **+ Add** in the header and also
+show an inline **Add New Event** button when Future has no events. Past shows
+its own empty-state message.
 The creation form has one scrolling column that grows with Dynamic Type. Tap
 **Event Date** to open the calendar in the same sheet, choose a date, and tap
 **Done** to return to the draft. While editing text, use **Hide Keyboard** to
 return to the form actions. **Create Event** saves the draft, and **Cancel**
 closes the sheet without saving.
-Tap **Forward** to return the current list to the top. Use **Select** on the left
-for bulk deletion. Selection mode shows **Cancel** and **Trash**, and **Add Event**
-remains available.
+Tap **Forward** to return the current list to the top. Use **Select** for bulk
+deletion. Selection mode shows **Cancel** and **Trash** in the header, and
+**Add Event** remains available.
 Opening, cancelling, or saving creation preserves the active tab and selections.
 Events created from Past appear in Future when you switch back to it.
 Tap a card to open its details and use the edit control to make changes.
@@ -232,10 +232,14 @@ standard and largest Dynamic Type. On iPhone Duo, run the suite on the iOS 27.2
 SDK in both the Closed and Open poses. Check the active display before each run
 and use Device Hub to fold and unfold with the same keyboard or calendar open.
 Verify that the draft text and selected date survive a round trip.
-Check Add Event in Closed and both Open orientations at standard and largest
-Dynamic Type. Verify there is one persistent Add Event button and that it stays
-clear of the tabs, event cards, and system indicators. On a non-Duo iPhone,
-open and save an event using the header button.
+Check the Duo toolbar in Closed, Open portrait and Open landscape at standard
+and largest Dynamic Type in both tabs. Verify Add above Select, one tap per
+action, 44-point targets, and clearance from the system indicators, last card
+and full feedback banner. Check symbol contrast with the system glass and
+accessibility settings. Fold and unfold with selected rows and again with an
+open, unsaved draft, then verify the active tab, selected rows, and draft fields.
+On a physical Duo, check VoiceOver activation of **Add Event** and **Select**.
+On a standard iPhone, smoke-test the header actions and empty Future inline Add.
 Other UI cases and template UI launch/performance tests are outside this initial gate.
 Simulator boot overlaps the build; the script waits for boot to finish before
 starting tests. Tests run serially on one simulator. The script checks the results

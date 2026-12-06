@@ -5,6 +5,7 @@ import XCTest
 final class StableHeaderUITests: XCTestCase {
     private let app = XCUIApplication()
     private var title: XCUIElement { app.buttons["Scroll to top"] }
+    private var isDuoSimulator: Bool { ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] == "iPhone19,4" }
 
     override func setUpWithError() throws { continueAfterFailure = false }
     override func tearDownWithError() throws { app.terminate() }
@@ -13,15 +14,15 @@ final class StableHeaderUITests: XCTestCase {
         for largeText in [false, true] {
             launch(profile: "archive-heavy", largeText: largeText)
             deleteEvent("Next adventure")
-            XCTAssertFalse(app.buttons["Select"].exists)
+            assertSelectUnavailableOnEmptyList()
             let baseline = title.frame
             attach("Empty Future \(largeText)")
             for _ in 0..<3 {
                 app.buttons["Past"].tap()
-                XCTAssertTrue(app.buttons["Select"].waitForExistence(timeout: 5))
+                assertSelectEnabled()
                 assertTitle(at: baseline)
                 app.buttons["Future"].tap()
-                XCTAssertFalse(app.buttons["Select"].exists)
+                assertSelectUnavailableOnEmptyList()
                 assertTitle(at: baseline)
             }
             app.buttons["Past"].tap()
@@ -32,11 +33,11 @@ final class StableHeaderUITests: XCTestCase {
             app.buttons["Past"].tap()
             deleteEvent("Board game night")
             deleteEvent("Lakeside sketching afternoon")
-            XCTAssertFalse(app.buttons["Select"].exists)
+            assertSelectUnavailableOnEmptyList()
             assertTitle(at: populated)
             for _ in 0..<3 {
                 app.buttons["Future"].tap()
-                XCTAssertTrue(app.buttons["Select"].exists)
+                assertSelectEnabled()
                 assertTitle(at: populated)
                 app.buttons["Past"].tap()
                 assertTitle(at: populated)
@@ -51,7 +52,7 @@ final class StableHeaderUITests: XCTestCase {
             for tab in ["Future", "Past"] {
                 app.buttons[tab].tap()
                 let baseline = title.frame
-                if !largeText {
+                if !largeText && !isDuoSimulator {
                     XCTAssertEqual(title.frame.midY, app.buttons["Select"].frame.midY, accuracy: 1)
                 }
                 XCTAssertTrue(app.buttons["persistent-add-event"].isHittable)
@@ -82,7 +83,7 @@ final class StableHeaderUITests: XCTestCase {
         for largeText in [false, true] {
             launch(profile: "empty", largeText: largeText)
             let baseline = title.frame
-            XCTAssertFalse(app.buttons["Select"].exists)
+            assertSelectUnavailableOnEmptyList()
             let add = app.buttons["persistent-add-event"]
             if !add.isHittable { app.scrollViews.firstMatch.swipeUp() }
             add.tap()
@@ -94,10 +95,10 @@ final class StableHeaderUITests: XCTestCase {
             let save = app.buttons["Create Event"]
             if !save.isHittable { app.swipeUp() }
             save.tap()
-            XCTAssertTrue(app.buttons["Select"].waitForExistence(timeout: 5))
+            assertSelectEnabled()
             assertTitle(at: baseline)
             deleteEvent("Header anchor event")
-            XCTAssertFalse(app.buttons["Select"].exists)
+            assertSelectUnavailableOnEmptyList()
             assertTitle(at: baseline)
             attach("First insertion and last deletion \(largeText)")
         }
@@ -119,6 +120,22 @@ final class StableHeaderUITests: XCTestCase {
                 XCTAssertTrue(field.waitForNonExistence(timeout: 5))
                 XCTAssertTrue(app.staticTexts["0 selected"].exists)
             }
+        }
+    }
+
+    private func assertSelectEnabled() {
+        let select = app.buttons["Select"]
+        XCTAssertTrue(select.waitForExistence(timeout: 5))
+        XCTAssertTrue(select.isEnabled)
+    }
+
+    private func assertSelectUnavailableOnEmptyList() {
+        if isDuoSimulator {
+            let select = app.buttons["duo-select-events"]
+            XCTAssertTrue(select.waitForExistence(timeout: 5))
+            XCTAssertFalse(select.isEnabled)
+        } else {
+            XCTAssertFalse(app.buttons["Select"].exists)
         }
     }
 
