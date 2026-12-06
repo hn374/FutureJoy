@@ -13,6 +13,78 @@ final class PersistentHeaderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
     override func tearDownWithError() throws { app.terminate() }
 
+    func testUnfoldedPortraitHomeHeaderKeepsListsNearTheTop() throws {
+        try XCTSkipUnless(isDuoSimulator)
+        var standardAlignments: [(tab: String, titleY: CGFloat, tabY: CGFloat)] = []
+        var cardGaps: [(configuration: String, gap: CGFloat)] = []
+
+        for largeText in [false, true] {
+            launch(profile: "typical", largeText: largeText)
+            XCTAssertTrue(titleButton.waitForExistence(timeout: 5))
+            let window = app.windows.firstMatch.frame
+            try XCTSkipUnless(window.width >= 500 && window.height > window.width,
+                              "Open the Duo's inner display in portrait before running this test.")
+
+            for (tab, firstTitle) in [("Future", "Coffee and a good book"), ("Past", "Board game night")] {
+                app.buttons[tab].tap()
+                let first = card(firstTitle)
+                XCTAssertTrue(first.waitForExistence(timeout: 5))
+                let controls = [titleButton, app.buttons["Future"], app.buttons["Past"]]
+                let frames = controls.map(\.frame)
+                let firstFrame = first.frame
+                let headerBottom = frames.map(\.maxY).max() ?? window.minY
+                let statusBar = app.statusBars.firstMatch
+                let statusBarBottom = statusBar.exists && !statusBar.frame.isEmpty ? statusBar.frame.maxY : nil
+                let configuration = "Duo \(tab), \(largeText ? "largest" : "standard") text"
+
+                attach(configuration)
+                let measurements = XCTAttachment(string: """
+                    window: \(window)
+                    status bar bottom: \(statusBarBottom.map { String(describing: $0) } ?? "unavailable")
+                    title: \(frames[0])
+                    Future: \(frames[1])
+                    Past: \(frames[2])
+                    first card: \(firstFrame)
+                    first card offset from status bar: \(statusBarBottom.map { String(describing: firstFrame.minY - $0) } ?? "unavailable")
+                    """)
+                measurements.name = "\(configuration) frames"
+                measurements.lifetime = .keepAlways
+                add(measurements)
+
+                XCTAssertTrue(app.buttons[tab].isSelected)
+                for (index, control) in controls.enumerated() {
+                    let frame = frames[index]
+                    XCTAssertTrue(control.isHittable)
+                    XCTAssertTrue(window.contains(frame))
+                    XCTAssertGreaterThanOrEqual(frame.width, 44 - 0.001)
+                    XCTAssertGreaterThanOrEqual(frame.height, 44 - 0.001)
+                    if let statusBarBottom {
+                        XCTAssertGreaterThanOrEqual(frame.minY, statusBarBottom - 1)
+                    }
+                    for other in frames.dropFirst(index + 1) {
+                        XCTAssertTrue(frame.intersection(other).isEmpty)
+                    }
+                }
+                XCTAssertTrue(first.isHittable)
+                XCTAssertTrue(window.contains(firstFrame))
+                XCTAssertTrue(list.frame.contains(firstFrame))
+                if !largeText {
+                    standardAlignments.append((tab, titleButton.frame.midY, app.buttons[tab].frame.midY))
+                }
+                cardGaps.append((configuration, firstFrame.minY - headerBottom))
+            }
+        }
+
+        // Capture both tabs and text sizes before evaluating the layout changes.
+        for (tab, titleY, tabY) in standardAlignments {
+            XCTAssertEqual(titleY, tabY, accuracy: 1, "\(tab) should share a row with Forward")
+        }
+        for (configuration, gap) in cardGaps {
+            XCTAssertGreaterThanOrEqual(gap, 0, configuration)
+            XCTAssertLessThanOrEqual(gap, 12, configuration)
+        }
+    }
+
     func testDuoToolbarKeepsBothActionsClearAtTheEndOfEachList() throws {
         try XCTSkipUnless(isDuoSimulator)
         for largeText in [false, true] {
