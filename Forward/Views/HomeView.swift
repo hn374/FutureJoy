@@ -68,6 +68,7 @@ struct HomeView: View {
 
     private func homeContent(scrollProxy: ScrollViewProxy, safeGeometry: GeometryProxy) -> some View {
         let usesDuoToolbar = usesDuoHomeToolbar
+        let compactHeader = usesCompactDuoPortraitHeader(in: safeGeometry)
         let isLeftToRight = environment.layoutDirection == .leftToRight
         let rightEdge: Edge.Set = isLeftToRight ? .trailing : .leading
         let alignment: Alignment = isLeftToRight ? .bottomTrailing : .bottomLeading
@@ -84,8 +85,9 @@ struct HomeView: View {
 
             ZStack(alignment: alignment) {
                 VStack(spacing: 0) {
-                    headerView(scrollProxy: scrollProxy, usesDuoHomeToolbar: usesDuoToolbar)
-                    eventScrollView(usesDuoToolbar: usesDuoToolbar, usesCompactRows: usesCompactRows)
+                    headerView(scrollProxy: scrollProxy, usesDuoHomeToolbar: usesDuoToolbar, compactHeader: compactHeader)
+                    eventScrollView(usesDuoToolbar: usesDuoToolbar, usesCompactRows: usesCompactRows,
+                                    topInset: compactHeader ? 6 : 16)
                         .id(viewModel.filter)
                         .overlay(alignment: .bottom) {
                             toastOverlay
@@ -125,7 +127,7 @@ struct HomeView: View {
         return rightInset
     }
 
-    private func eventScrollView(usesDuoToolbar: Bool, usesCompactRows: Bool) -> some View {
+    private func eventScrollView(usesDuoToolbar: Bool, usesCompactRows: Bool, topInset: CGFloat) -> some View {
         ScrollView {
             VStack(spacing: 0) {
                 // Keep the header's scroll target at a non-lazy content origin.
@@ -136,7 +138,7 @@ struct HomeView: View {
                 LazyVStack(spacing: 16) {
                     eventList(usesDuoToolbar: usesDuoToolbar, usesCompactRows: usesCompactRows)
                 }
-                .padding(.top, 16)
+                .padding(.top, topInset)
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 32)
@@ -161,6 +163,17 @@ struct HomeView: View {
         return supportsSideBar || isRegularDisplay
     }
 
+    private func usesCompactDuoPortraitHeader(in geometry: GeometryProxy) -> Bool {
+        guard UIDevice.current.userInterfaceIdiom == .phone,
+              environment.horizontalSizeClass == .regular,
+              environment.verticalSizeClass == .regular else { return false }
+
+        let insets = geometry.safeAreaInsets
+        let width = geometry.size.width + insets.leading + insets.trailing
+        let height = geometry.size.height + insets.top + insets.bottom
+        return height > width
+    }
+
     // MARK: - Toast Overlay
     private var toastOverlay: some View {
         Group {
@@ -175,7 +188,32 @@ struct HomeView: View {
     }
     
     // MARK: - Header View
-    private func headerView(scrollProxy: ScrollViewProxy, usesDuoHomeToolbar: Bool) -> some View {
+    private func headerView(scrollProxy: ScrollViewProxy, usesDuoHomeToolbar: Bool, compactHeader: Bool) -> some View {
+        Group {
+            if compactHeader {
+                compactDuoHeaderContent(scrollProxy: scrollProxy)
+            } else {
+                standardHeaderContent(scrollProxy: scrollProxy, usesDuoHomeToolbar: usesDuoHomeToolbar)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            LinearGradient(
+                colors: [
+                    Color(red: 0.45, green: 0.40, blue: 0.95),
+                    Color(red: 0.65, green: 0.35, blue: 0.90)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            .clipShape(
+                RoundedCornerShape(corners: [.bottomLeft, .bottomRight], radius: 16)
+            )
+            .ignoresSafeArea(edges: [.top, .horizontal])
+        }
+    }
+
+    private func standardHeaderContent(scrollProxy: ScrollViewProxy, usesDuoHomeToolbar: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
                 StableHeaderLayout(spacing: 8) {
@@ -197,65 +235,102 @@ struct HomeView: View {
                 .foregroundStyle(.white)
 
                 if viewModel.isSelectionMode {
-                    Text("\(viewModel.selectedEventIDs.count) selected")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundColor(.white.opacity(0.9))
-                        .fixedSize(horizontal: false, vertical: true)
+                    selectionCount
                 }
             }
             .padding(.horizontal, 24)
             .padding(.top, 4)
             .padding(.bottom, 2)
 
-            HStack(spacing: 0) {
-                ForEach(EventListFilter.allCases, id: \.self) { filter in
-                    eventListTab(filter)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            LinearGradient(
-                colors: [
-                    Color(red: 0.45, green: 0.40, blue: 0.95),
-                    Color(red: 0.65, green: 0.35, blue: 0.90)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .clipShape(
-                RoundedCornerShape(corners: [.bottomLeft, .bottomRight], radius: 16)
-            )
-            .ignoresSafeArea(edges: [.top, .horizontal])
+            eventListTabs()
         }
     }
 
-    private func eventListTab(_ filter: EventListFilter) -> some View {
+    private func compactDuoHeaderContent(scrollProxy: ScrollViewProxy) -> some View {
+        VStack(spacing: 0) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) {
+                    appTitle(scrollProxy: scrollProxy)
+                        .accessibilitySortPriority(2)
+                    Spacer(minLength: 0)
+                    eventListTabs(compactInline: true)
+                }
+                .padding(.horizontal, 24)
+
+                VStack(spacing: 0) {
+                    appTitle(scrollProxy: scrollProxy, wraps: true)
+                        .accessibilitySortPriority(2)
+                        .padding(.horizontal, 24)
+                    eventListTabs()
+                }
+            }
+
+            if viewModel.isSelectionMode {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        leadingHeaderAction(showsSelect: false)
+                        Spacer(minLength: 8)
+                        trailingHeaderActions(showsAdd: false)
+                    }
+                    selectionCount
+                }
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 24)
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.top, 4)
+    }
+
+    private var selectionCount: some View {
+        Text("\(viewModel.selectedEventIDs.count) selected")
+            .font(.subheadline.weight(.medium))
+            .foregroundColor(.white.opacity(0.9))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func eventListTabs(compactInline: Bool = false) -> some View {
+        HStack(spacing: compactInline ? 8 : 0) {
+            ForEach(EventListFilter.allCases, id: \.self) { filter in
+                eventListTab(filter, compactInline: compactInline)
+            }
+        }
+    }
+
+    private func eventListTab(_ filter: EventListFilter, compactInline: Bool) -> some View {
         let isSelected = viewModel.filter == filter
 
         return Button {
             viewModel.setFilter(filter)
         } label: {
-            Text(filter.title)
-                .font(.title3.weight(isSelected ? .semibold : .medium))
-                .dynamicTypeSize(.small...)
-                .foregroundStyle(.white)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 12)
-                .padding(.top, 6)
-                .padding(.bottom, 12)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .contentShape(Rectangle())
-                .overlay(alignment: .bottom) {
-                    if isSelected {
-                        Capsule()
-                            .fill(.white)
-                            .frame(width: 44, height: 3)
-                            .padding(.bottom, 6)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
-                    }
+            ZStack {
+                if compactInline {
+                    Text(filter.title)
+                        .font(.title3.weight(.semibold))
+                        .hidden()
+                        .accessibilityHidden(true)
                 }
+                Text(filter.title)
+                    .font(.title3.weight(isSelected ? .semibold : .medium))
+            }
+            .dynamicTypeSize(.small...)
+            .foregroundStyle(.white)
+            .fixedSize(horizontal: compactInline, vertical: true)
+            .padding(.horizontal, 12)
+            .padding(.top, 6)
+            .padding(.bottom, 12)
+            .frame(minWidth: compactInline ? 44 : nil, maxWidth: compactInline ? nil : .infinity, minHeight: 44)
+            .contentShape(Rectangle())
+            .overlay(alignment: .bottom) {
+                if isSelected {
+                    Capsule()
+                        .fill(.white)
+                        .frame(width: 44, height: 3)
+                        .padding(.bottom, 6)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
         }
         .buttonStyle(.plain)
         .disabled(viewModel.isSelectionMode)
@@ -264,7 +339,7 @@ struct HomeView: View {
         .accessibilityHint(viewModel.isSelectionMode ? "Tap Cancel to switch lists" : "")
     }
 
-    private func appTitle(scrollProxy: ScrollViewProxy) -> some View {
+    private func appTitle(scrollProxy: ScrollViewProxy, wraps: Bool = false) -> some View {
         Button {
             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) {
                 scrollProxy.scrollTo(topAnchorID, anchor: .top)
@@ -272,7 +347,7 @@ struct HomeView: View {
         } label: {
             Text("Forward")
                 .font(.title2.bold())
-                .fixedSize()
+                .fixedSize(horizontal: !wraps, vertical: true)
                 .padding(.horizontal, 4)
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
