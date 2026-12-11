@@ -227,6 +227,11 @@ Motion → Reduce Motion enabled. On a physical device, also use VoiceOver to
 activate the title (VoiceOver is unavailable in Simulator).
 Confirm the first event is fully visible, selection survives, and switching
 tabs still resets to the destination's top.
+On unfolded iPhone Duo in portrait, check that the Forward title sits in the
+upper-left of the purple header, clear of the status indicators, at standard and
+largest Dynamic Type. Tap the title after scrolling and verify that Future and
+Past still switch lists from their positions on the right. Use the regular Home
+launch for this check so Home owns the area above the tabs.
 Run `EventCreationAccessibilityUITests` for creation and calendar coverage at
 standard and largest Dynamic Type. On iPhone Duo, run the suite on the iOS 27.2
 SDK in both the Closed and Open poses. Check the active display before each run
