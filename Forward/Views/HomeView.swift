@@ -168,7 +168,6 @@ struct HomeView: View {
               environment.horizontalSizeClass == .regular,
               environment.verticalSizeClass == .regular else { return false }
 
-        // Compare the full window before reserving space for the floating toolbar.
         let insets = geometry.safeAreaInsets
         let width = geometry.size.width + insets.leading + insets.trailing
         let height = geometry.size.height + insets.top + insets.bottom
@@ -306,7 +305,6 @@ struct HomeView: View {
         } label: {
             ZStack {
                 if compactInline {
-                    // Both active states must take the same space in the fit check.
                     Text(filter.title)
                         .font(.title3.weight(.semibold))
                         .hidden()

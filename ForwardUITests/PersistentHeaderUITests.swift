@@ -75,7 +75,6 @@ final class PersistentHeaderUITests: XCTestCase {
             }
         }
 
-        // Capture both tabs and text sizes before evaluating the layout changes.
         for (tab, titleY, tabY) in standardAlignments {
             XCTAssertEqual(titleY, tabY, accuracy: 1, "\(tab) should share a row with Forward")
         }
