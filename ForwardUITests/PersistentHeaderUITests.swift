@@ -25,7 +25,11 @@ final class PersistentHeaderUITests: XCTestCase {
         try XCTSkipUnless(isDuoSimulator)
         XCUIDevice.shared.orientation = .portrait
         let textSize = largeText ? "UICTContentSizeCategoryAccessibilityXXXL" : "UICTContentSizeCategoryL"
-        app.launchArguments = ["-UIPreferredContentSizeCategoryName", textSize]
+        app.launchArguments = [
+            "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+            "-AppleTextDirection", "NO", "-NSForceRightToLeftWritingDirection", "NO",
+            "-UIPreferredContentSizeCategoryName", textSize
+        ]
         app.launch()
         XCTAssertTrue(titleButton.waitForExistence(timeout: 5))
         let window = app.windows.firstMatch.frame
