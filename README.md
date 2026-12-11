@@ -216,6 +216,9 @@ Additional local regression coverage includes `EventDeleteConfirmationUITests` f
 and bulk delete confirmation, cancellation, and persistence, plus `PersistentHeaderUITests` for persistent
 creation, draft cancellation, selection, empty/Past states, and accessible touch
 areas, plus `ListSwitchingUITests` for scroll reset and title scrolling.
+On unfolded Duo in landscape, confirm that vertical swipes from the cards and
+the blank right gutter scroll the active Future or Past list. Gutter swipes
+should leave Add and Select inactive. Tap each action to verify it still works.
 Tap the Forward title to scroll the active list to its beginning with a brief
 ease-in-out transition; Reduce Motion makes that reset immediate. The title
 retains its accessible “Forward, scroll to top” label. Title regression tests
