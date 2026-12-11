@@ -13,12 +13,15 @@ struct HomeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.self) private var environment
     @StateObject private var viewModel: EventListViewModel
+    @State private var duoTitleSize: CGSize = .zero
     private let topAnchorID = "topAnchor"
     @ScaledMetric(relativeTo: .title3) private var duoSymbolSize: CGFloat = 20
     private let duoActionSize: CGFloat = 48
     private let duoActionSpacing: CGFloat = 4
     private let duoGlassPadding: CGFloat = 2
     private let duoEdgePadding: CGFloat = 12
+    private let headerHorizontalPadding: CGFloat = 24
+    private let duoTitleBottomPadding: CGFloat = 8
     private let homeBackground = Color(red: 0.97, green: 0.97, blue: 0.98)
     
     init(modelContext: ModelContext) {
@@ -77,15 +80,20 @@ struct HomeView: View {
         let rightInset = mayUseRightInset
             ? (isLeftToRight ? safeGeometry.safeAreaInsets.trailing : safeGeometry.safeAreaInsets.leading)
             : 0
+        var extendedEdges: Edge.Set = rightInset > 0 ? rightEdge : []
+        if compactHeader { extendedEdges.insert(.top) }
 
         return GeometryReader { display in
             let edgePadding = duoEdgePadding + toolbarCornerClearance(in: display, rightInset: rightInset)
             let rightReservation = usesDuoToolbar ? max(0, duoToolbarWidth + edgePadding - rightInset) : 0
             let usesCompactRows = usesDuoToolbar && safeGeometry.size.width - rightReservation < 375
+            let topInset = compactHeader ? max(0, safeGeometry.frame(in: .global).minY - display.frame(in: .global).minY) : 0
+            let raisesTitle = compactHeader && canRaiseDuoTitle(in: display, topInset: topInset)
 
             ZStack(alignment: alignment) {
                 VStack(spacing: 0) {
-                    headerView(scrollProxy: scrollProxy, usesDuoHomeToolbar: usesDuoToolbar, compactHeader: compactHeader)
+                    headerView(scrollProxy: scrollProxy, usesDuoHomeToolbar: usesDuoToolbar,
+                               compactHeader: compactHeader, topInset: topInset, raisesTitle: raisesTitle)
                     eventScrollView(usesDuoToolbar: usesDuoToolbar, usesCompactRows: usesCompactRows,
                                     topInset: compactHeader ? 6 : 16)
                         .id(viewModel.filter)
@@ -106,7 +114,34 @@ struct HomeView: View {
                 homeBackground.ignoresSafeArea()
             }
         }
-        .ignoresSafeArea(.container, edges: rightInset > 0 ? rightEdge : [])
+        .ignoresSafeArea(.container, edges: extendedEdges)
+    }
+
+    private func canRaiseDuoTitle(in display: GeometryProxy, topInset: CGFloat) -> Bool {
+        #if compiler(>=6.4)
+        if #available(iOS 27.1, *) {
+            let x = environment.layoutDirection == .leftToRight
+                ? headerHorizontalPadding
+                : display.size.width - headerHorizontalPadding - duoTitleSize.width
+            let titleFrame = CGRect(x: x, y: topInset - duoTitleBottomPadding - duoTitleSize.height,
+                                    width: duoTitleSize.width, height: duoTitleSize.height)
+            let topBand = CGRect(x: headerHorizontalPadding, y: 6,
+                                 width: display.size.width - 2 * headerHorizontalPadding, height: max(0, topInset - 6))
+            guard !titleFrame.isEmpty, topBand.contains(titleFrame) else { return false }
+
+            let regions = display.reservedRegions(kind: .occlusion, layoutDirectionBehavior: .fixed)
+                + display.reservedRegions(kind: .division, layoutDirectionBehavior: .fixed)
+            return !regions.contains { region in
+                let margins = region.margins
+                let clearance = CGRect(x: region.frame.minX - margins.leading,
+                                       y: region.frame.minY - margins.top,
+                                       width: region.frame.width + margins.leading + margins.trailing,
+                                       height: region.frame.height + margins.top + margins.bottom)
+                return clearance.intersects(titleFrame)
+            }
+        }
+        #endif
+        return false
     }
 
     private func toolbarCornerClearance(in display: GeometryProxy, rightInset: CGFloat) -> CGFloat {
@@ -188,10 +223,11 @@ struct HomeView: View {
     }
     
     // MARK: - Header View
-    private func headerView(scrollProxy: ScrollViewProxy, usesDuoHomeToolbar: Bool, compactHeader: Bool) -> some View {
+    private func headerView(scrollProxy: ScrollViewProxy, usesDuoHomeToolbar: Bool, compactHeader: Bool,
+                            topInset: CGFloat, raisesTitle: Bool) -> some View {
         Group {
             if compactHeader {
-                compactDuoHeaderContent(scrollProxy: scrollProxy)
+                compactDuoHeaderContent(scrollProxy: scrollProxy, topInset: topInset, raisesTitle: raisesTitle)
             } else {
                 standardHeaderContent(scrollProxy: scrollProxy, usesDuoHomeToolbar: usesDuoHomeToolbar)
             }
@@ -246,24 +282,34 @@ struct HomeView: View {
         }
     }
 
-    private func compactDuoHeaderContent(scrollProxy: ScrollViewProxy) -> some View {
+    private func compactDuoHeaderContent(scrollProxy: ScrollViewProxy, topInset: CGFloat, raisesTitle: Bool) -> some View {
         VStack(spacing: 0) {
+            if raisesTitle {
+                appTitle(scrollProxy: scrollProxy)
+                    .accessibilitySortPriority(2)
+                    .padding(.leading, headerHorizontalPadding)
+                    .padding(.bottom, duoTitleBottomPadding)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(height: topInset, alignment: .bottom)
+            } else {
+                Color.clear.frame(height: topInset).accessibilityHidden(true)
+            }
+
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 6) {
-                    appTitle(scrollProxy: scrollProxy)
-                        .accessibilitySortPriority(2)
+                    compactTitleSlot(scrollProxy: scrollProxy, isVisible: !raisesTitle)
                     Spacer(minLength: 0)
                     eventListTabs(compactInline: true)
                 }
-                .padding(.horizontal, 24)
+                .padding(.horizontal, headerHorizontalPadding)
 
                 VStack(spacing: 0) {
-                    appTitle(scrollProxy: scrollProxy, wraps: true)
-                        .accessibilitySortPriority(2)
-                        .padding(.horizontal, 24)
+                    compactTitleSlot(scrollProxy: scrollProxy, isVisible: !raisesTitle, wraps: true)
+                        .padding(.horizontal, headerHorizontalPadding)
                     eventListTabs()
                 }
             }
+            .padding(.top, 4)
 
             if viewModel.isSelectionMode {
                 VStack(alignment: .leading, spacing: 6) {
@@ -279,7 +325,28 @@ struct HomeView: View {
             }
         }
         .foregroundStyle(.white)
-        .padding(.top, 4)
+        .overlay {
+            appTitleLabel()
+                .fixedSize()
+                .hidden()
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
+                .onGeometryChange(for: CGSize.self, of: \.size) { duoTitleSize = $0 }
+        }
+    }
+
+    @ViewBuilder
+    private func compactTitleSlot(scrollProxy: ScrollViewProxy, isVisible: Bool, wraps: Bool = false) -> some View {
+        // Keep the title's space in the tab row so the tabs stay in place when it moves up.
+        if isVisible {
+            appTitle(scrollProxy: scrollProxy, wraps: wraps)
+                .accessibilitySortPriority(2)
+        } else {
+            appTitleLabel(wraps: wraps)
+                .hidden()
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
+        }
     }
 
     private var selectionCount: some View {
@@ -345,11 +412,7 @@ struct HomeView: View {
                 scrollProxy.scrollTo(topAnchorID, anchor: .top)
             }
         } label: {
-            Text("Forward")
-                .font(.title2.bold())
-                .fixedSize(horizontal: !wraps, vertical: true)
-                .padding(.horizontal, 4)
-                .frame(minWidth: 44, minHeight: 44)
+            appTitleLabel(wraps: wraps)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -357,6 +420,14 @@ struct HomeView: View {
         .accessibilityHint("Scrolls to the beginning of the current list")
         .accessibilityIdentifier("Scroll to top")
         .accessibilityAddTraits(.isHeader)
+    }
+
+    private func appTitleLabel(wraps: Bool = false) -> some View {
+        Text("Forward")
+            .font(.title2.bold())
+            .fixedSize(horizontal: !wraps, vertical: true)
+            .padding(.horizontal, 4)
+            .frame(minWidth: 44, minHeight: 44)
     }
 
     private func leadingHeaderAction(showsSelect: Bool) -> some View {
