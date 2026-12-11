@@ -13,6 +13,56 @@ final class PersistentHeaderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
     override func tearDownWithError() throws { app.terminate() }
 
+    func testUnfoldedPortraitHomeTitleSitsAboveTheTabs() throws {
+        try assertUnfoldedPortraitHomeTitle(largeText: false)
+    }
+
+    func testUnfoldedPortraitHomeTitleSitsAboveTheTabsAtLargestTextSize() throws {
+        try assertUnfoldedPortraitHomeTitle(largeText: true)
+    }
+
+    private func assertUnfoldedPortraitHomeTitle(largeText: Bool) throws {
+        try XCTSkipUnless(isDuoSimulator)
+        XCUIDevice.shared.orientation = .portrait
+        let textSize = largeText ? "UICTContentSizeCategoryAccessibilityXXXL" : "UICTContentSizeCategoryL"
+        app.launchArguments = [
+            "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+            "-AppleTextDirection", "NO", "-NSForceRightToLeftWritingDirection", "NO",
+            "-UIPreferredContentSizeCategoryName", textSize
+        ]
+        app.launch()
+        XCTAssertTrue(titleButton.waitForExistence(timeout: 5))
+        let window = app.windows.firstMatch.frame
+        try XCTSkipUnless(window.width >= 500 && window.height > window.width,
+                          "Open the Duo's inner display in portrait before running this test.")
+
+        let future = app.buttons["Future"]
+        let past = app.buttons["Past"]
+        let title = titleButton.frame
+        let futureFrame = future.frame
+        let pastFrame = past.frame
+        let geometry = XCTAttachment(string: "\(textSize) title: \(title), Future: \(futureFrame), Past: \(pastFrame), list: \(list.frame)")
+        geometry.name = "Duo portrait title and tab frames"
+        geometry.lifetime = .keepAlways
+        add(geometry)
+
+        for tab in [past, future] {
+            tab.tap()
+            XCTAssertTrue(tab.isSelected)
+            XCTAssertEqual(titleButton.frame, title)
+            XCTAssertEqual(future.frame, futureFrame)
+            XCTAssertEqual(past.frame, pastFrame)
+        }
+
+        XCTAssertTrue(titleButton.isHittable)
+        XCTAssertTrue(window.contains(title))
+        XCTAssertGreaterThanOrEqual(title.width, 44)
+        XCTAssertGreaterThanOrEqual(title.height, 44)
+        XCTAssertLessThan(title.midX, window.midX)
+        XCTAssertLessThanOrEqual(title.maxY, min(futureFrame.minY, pastFrame.minY) + 1,
+                                "Forward should be above the tab row")
+    }
+
     func testUnfoldedPortraitHomeHeaderKeepsListsNearTheTop() throws {
         try XCTSkipUnless(isDuoSimulator)
         var standardAlignments: [(tab: String, titleY: CGFloat, tabY: CGFloat)] = []
