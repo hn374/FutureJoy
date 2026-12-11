@@ -186,6 +186,79 @@ final class PersistentHeaderUITests: XCTestCase {
         }
     }
 
+    func testUnfoldedLandscapeGutterScrollsBothEventLists() throws {
+        try XCTSkipUnless(isDuoSimulator)
+        let device = XCUIDevice.shared
+        let originalOrientation = device.orientation
+        defer { device.orientation = originalOrientation }
+
+        launch(profile: "busy")
+        device.orientation = .landscapeLeft
+        XCTAssertTrue(addEvent.waitForExistence(timeout: 5))
+        let window = app.windows.firstMatch
+        try XCTSkipUnless(window.frame.width >= 500 && window.frame.height >= 500 && window.frame.width > window.frame.height,
+                          "Open the Duo's inner display before running this test.")
+
+        for (tab, firstTitle, secondTitle) in [
+            ("Future", "Busy event 101", "Busy event 102"),
+            ("Past", "Busy event 100", "Busy event 99")
+        ] {
+            app.buttons[tab].tap()
+            let first = card(firstTitle)
+            XCTAssertTrue(first.waitForExistence(timeout: 5))
+            let initialY = first.frame.minY
+            let cardFrame = first.frame
+            let cardStart = coordinate(in: window, x: cardFrame.midX, y: cardFrame.midY)
+            drag(from: cardStart, to: cardStart.withOffset(CGVector(dx: 0, dy: -100)))
+            XCTAssertTrue(!first.exists || first.frame.minY < initialY - 30, "\(tab) should scroll from a card")
+            titleButton.tap()
+            XCTAssertTrue(first.waitForExistence(timeout: 5))
+            XCTAssertEqual(first.frame.minY, initialY, accuracy: 3)
+            attach("\(tab) before right gutter swipe")
+
+            let toolbarLeft = min(addEvent.frame.minX, duoSelect.frame.minX)
+            let gutterWidth = toolbarLeft - cardFrame.maxX
+            XCTAssertGreaterThan(gutterWidth, 0, "Leave a blank gap between the card and the toolbar")
+            let geometry = XCTAttachment(string: "\(tab) card right edge: \(cardFrame.maxX), toolbar left edge: \(toolbarLeft), gap: \(gutterWidth) points")
+            geometry.name = "\(tab) right gutter measurement"
+            geometry.lifetime = .keepAlways
+            add(geometry)
+            let gutterX = cardFrame.maxX + gutterWidth / 2
+            let lowerY = addEvent.frame.minY - 12
+            let upperY = lowerY - 120
+            XCTAssertGreaterThan(upperY, cardFrame.minY)
+            let gutterBottom = coordinate(in: window, x: gutterX, y: lowerY)
+            let gutterTop = coordinate(in: window, x: gutterX, y: upperY)
+            drag(from: gutterBottom, to: gutterTop)
+            XCTAssertTrue(!first.exists || first.frame.minY < initialY - 30, "\(tab) should scroll up from the right gutter")
+            attach("\(tab) after right gutter swipe")
+
+            let second = card(secondTitle)
+            XCTAssertTrue(second.isHittable)
+            let scrolledY = second.frame.minY
+            let reverseX = toolbarLeft - gutterWidth / 4
+            let reverseStart = coordinate(in: window, x: reverseX, y: upperY)
+            drag(from: reverseStart, to: reverseStart.withOffset(CGVector(dx: 0, dy: lowerY - upperY)))
+            XCTAssertTrue(second.isHittable)
+            XCTAssertGreaterThan(second.frame.minY, scrolledY + 30, "\(tab) should scroll down from the right gutter")
+            XCTAssertTrue(app.buttons[tab].isSelected)
+            XCTAssertFalse(app.textFields["event-creation-name"].exists)
+            XCTAssertFalse(app.staticTexts["0 selected"].exists)
+
+            second.tap()
+            let back = app.buttons["Back"]
+            XCTAssertTrue(back.waitForExistence(timeout: 5))
+            back.tap()
+            XCTAssertTrue(app.buttons[tab].isSelected)
+        }
+
+        tapEdge(addEvent)
+        XCTAssertTrue(app.textFields["event-creation-name"].waitForExistence(timeout: 5))
+        closeCreation()
+        tapEdge(duoSelect)
+        XCTAssertTrue(app.staticTexts["0 selected"].waitForExistence(timeout: 5))
+    }
+
     func testFoldedDuoToolbarUsesThePhysicalRightCorner() throws {
         try XCTSkipUnless(isDuoSimulator)
         launch(profile: "typical")
@@ -664,6 +737,15 @@ final class PersistentHeaderUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(button.frame.height, 44)
         // Exercise the touch area directly; XCUI can retain stale hittability after overlay dismissal.
         button.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.1)).tap()
+    }
+
+    private func coordinate(in window: XCUIElement, x: CGFloat, y: CGFloat) -> XCUICoordinate {
+        let origin = window.frame.origin
+        return window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x - origin.x, dy: y - origin.y))
+    }
+
+    private func drag(from start: XCUICoordinate, to end: XCUICoordinate) {
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
     }
 
     private func dismissKeyboard() {

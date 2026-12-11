@@ -93,6 +93,8 @@ struct HomeView: View {
             let usesCompactRows = usesDuoToolbar && listWidth < 375
             let topInset = compactHeader ? max(0, safeGeometry.frame(in: .global).minY - display.frame(in: .global).minY) : 0
             let raisesTitle = compactHeader && canRaiseDuoTitle(in: display, topInset: topInset)
+            // Keep the gutter in the scroll view's touch area while preserving the card inset.
+            let scrollGutter = expandsLandscapeList ? rightReservation : 0
 
             ZStack(alignment: alignment) {
                 VStack(spacing: 0) {
@@ -101,11 +103,14 @@ struct HomeView: View {
                         .safeAreaPadding(rightEdge, landscapeInset)
                     eventScrollView(usesDuoToolbar: usesDuoToolbar, usesCompactRows: usesCompactRows,
                                     topInset: compactHeader ? 6 : 16)
+                        .contentMargins(rightEdge, scrollGutter, for: .scrollContent)
+                        .contentMargins(rightEdge, scrollGutter, for: .scrollIndicators)
                         .id(viewModel.filter)
                         .overlay(alignment: .bottom) {
                             toastOverlay
+                                .padding(rightEdge, scrollGutter)
                         }
-                        .padding(rightEdge, rightReservation)
+                        .padding(rightEdge, rightReservation - scrollGutter)
                 }
                 .safeAreaPadding(rightEdge, foldedInset)
 
