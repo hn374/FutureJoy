@@ -35,10 +35,11 @@ flowchart LR
 Tap **Add Event** to open the event form. On iPhone Duo, a compact Liquid Glass
 toolbar has **+** above **Select** at the lower right. On the folded display it
 sits near the physical right edge when the corner below the status controls is
-clear. Event cards scroll beside it and use tighter spacing on narrow Duo
-displays. Both actions are available from Future and Past, and Select is
-disabled when the active list is empty. The **+** stays
-in place during selection. Other iPhones use **+ Add** in the header and also
+clear. In unfolded landscape, the toolbar sits near the physical right edge
+with a safe inset, and the event cards extend toward it with a consistent gap.
+Narrow Duo displays use tighter card spacing. Both actions are available from
+Future and Past, and Select is disabled when the active list is empty. The **+**
+stays in place during selection. Other iPhones use **+ Add** in the header and also
 show an inline **Add New Event** button when Future has no events. Past shows
 its own empty-state message.
 The creation form has one scrolling column that grows with Dynamic Type. Tap
@@ -240,9 +241,11 @@ Verify that the draft text and selected date survive a round trip.
 Check the Duo toolbar in Closed, Open portrait and Open landscape at standard
 and largest Dynamic Type in both tabs. Verify Add above Select, one tap per
 action, 44-point targets, and clearance from the system indicators, last card
-and full feedback banner. Check symbol contrast with the system glass and
-accessibility settings. Fold and unfold with selected rows and again with an
-open, unsaved draft, then verify the active tab, selected rows, and draft fields.
+and full feedback banner. In Open landscape, check that both lists' cards have
+the same right edge and that their trailing actions clear the toolbar. Check
+symbol contrast with the system glass and accessibility settings. Fold and
+unfold with selected rows and again with an open, unsaved draft, then verify the
+active tab, selected rows, and draft fields.
 On a physical Duo, check VoiceOver activation of **Add Event** and **Select**.
 On a standard iPhone, smoke-test the header actions and empty Future inline Add.
 Other UI cases and template UI launch/performance tests are outside this initial gate.

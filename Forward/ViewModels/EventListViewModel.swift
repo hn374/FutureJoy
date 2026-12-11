@@ -136,6 +136,9 @@ final class EventListViewModel: ObservableObject {
         self.fetchList = fetchList
         archivePastEvents()
     }
+
+    // An explicit deinit avoids the isolated teardown crash on iOS 26.1 (swiftlang/swift#88036).
+    deinit {}
     
     func saveEdit(_ edit: EventEdit, for event: Event) throws {
         let today = EventCalendarDay.startOfToday(now: now(), calendar: calendar())
