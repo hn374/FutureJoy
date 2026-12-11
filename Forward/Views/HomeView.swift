@@ -68,24 +68,29 @@ struct HomeView: View {
 
     private func homeContent(scrollProxy: ScrollViewProxy, safeGeometry: GeometryProxy) -> some View {
         let usesDuoToolbar = usesDuoHomeToolbar
-        let compactHeader = usesCompactDuoPortraitHeader(in: safeGeometry)
+        let insets = safeGeometry.safeAreaInsets
+        let displayWidth = safeGeometry.size.width + insets.leading + insets.trailing
+        let displayHeight = safeGeometry.size.height + insets.top + insets.bottom
+        let compactHeader = isUnfoldedDuoHome && displayHeight > displayWidth
+        let expandsLandscapeList = isUnfoldedDuoHome && displayWidth > displayHeight
         let isLeftToRight = environment.layoutDirection == .leftToRight
         let rightEdge: Edge.Set = isLeftToRight ? .trailing : .leading
         let alignment: Alignment = isLeftToRight ? .bottomTrailing : .bottomLeading
-        // The folded display reserves its right edge for status controls above the toolbar.
-        let mayUseRightInset = usesDuoToolbar && environment.horizontalSizeClass == .compact
-        let rightInset = mayUseRightInset
-            ? (isLeftToRight ? safeGeometry.safeAreaInsets.trailing : safeGeometry.safeAreaInsets.leading)
-            : 0
+        let usesFoldedCorner = usesDuoToolbar && environment.horizontalSizeClass == .compact
+        let rightInset = usesFoldedCorner || expandsLandscapeList ? (isLeftToRight ? insets.trailing : insets.leading) : 0
+        let foldedInset = usesFoldedCorner ? rightInset : 0
+        let landscapeInset = expandsLandscapeList ? rightInset : 0
 
         return GeometryReader { display in
             let edgePadding = duoEdgePadding + toolbarCornerClearance(in: display, rightInset: rightInset)
-            let rightReservation = usesDuoToolbar ? max(0, duoToolbarWidth + edgePadding - rightInset) : 0
-            let usesCompactRows = usesDuoToolbar && safeGeometry.size.width - rightReservation < 375
+            let rightReservation = usesDuoToolbar ? max(0, duoToolbarWidth + edgePadding - foldedInset) : 0
+            let listWidth = safeGeometry.size.width + landscapeInset - rightReservation
+            let usesCompactRows = usesDuoToolbar && listWidth < 375
 
             ZStack(alignment: alignment) {
                 VStack(spacing: 0) {
                     headerView(scrollProxy: scrollProxy, usesDuoHomeToolbar: usesDuoToolbar, compactHeader: compactHeader)
+                        .safeAreaPadding(rightEdge, landscapeInset)
                     eventScrollView(usesDuoToolbar: usesDuoToolbar, usesCompactRows: usesCompactRows,
                                     topInset: compactHeader ? 6 : 16)
                         .id(viewModel.filter)
@@ -94,7 +99,7 @@ struct HomeView: View {
                         }
                         .padding(rightEdge, rightReservation)
                 }
-                .safeAreaPadding(rightEdge, rightInset)
+                .safeAreaPadding(rightEdge, foldedInset)
 
                 if usesDuoToolbar {
                     duoHomeToolbar
@@ -158,20 +163,12 @@ struct HomeView: View {
         let supportsSideBar = false
         #endif
 
-        // The Duo's inner display stays regular in both orientations, including portrait.
-        let isRegularDisplay = environment.horizontalSizeClass == .regular && environment.verticalSizeClass == .regular
-        return supportsSideBar || isRegularDisplay
+        return supportsSideBar || isUnfoldedDuoHome
     }
 
-    private func usesCompactDuoPortraitHeader(in geometry: GeometryProxy) -> Bool {
-        guard UIDevice.current.userInterfaceIdiom == .phone,
-              environment.horizontalSizeClass == .regular,
-              environment.verticalSizeClass == .regular else { return false }
-
-        let insets = geometry.safeAreaInsets
-        let width = geometry.size.width + insets.leading + insets.trailing
-        let height = geometry.size.height + insets.top + insets.bottom
-        return height > width
+    private var isUnfoldedDuoHome: Bool {
+        UIDevice.current.userInterfaceIdiom == .phone &&
+            environment.horizontalSizeClass == .regular && environment.verticalSizeClass == .regular
     }
 
     // MARK: - Toast Overlay
