@@ -121,6 +121,17 @@ and iCloud container you control. The repository currently references
 it. Physical-device signing and CloudKit sync need separate verification with
 your developer account. Sample mode is available only in Debug simulator builds.
 
+### App icon
+
+Both devices use the `AppIcon` Single Size catalog. The 1024 px default and dark
+sources share the same double-chevron geometry. iOS and iPadOS apply the user's
+Home Screen tint automatically.
+
+The artwork was drawn for Forward in Core Graphics from new paths and gradients
+using [issue #9's concept 18](https://github.com/hn374/FutureJoy/issues/9#issuecomment-6709157919)
+as a visual reference. Review of distribution rights and trademark clearance
+remains open.
+
 ## Project structure
 
 ```text
