@@ -104,7 +104,8 @@ final class StableHeaderUITests: XCTestCase {
         }
     }
 
-    func testSelectionAddAndTrashHaveSeparateFramesAndTouchTargets() {
+    func testSelectionAddAndTrashHaveSeparateFramesAndTouchTargets() throws {
+        try XCTSkipIf(isDuoSimulator, "On Duo, Cancel replaces Add during selection.")
         for largeText in [false, true] {
             launch(profile: "typical", largeText: largeText)
             app.buttons["Select"].tap()
