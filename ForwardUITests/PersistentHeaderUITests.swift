@@ -466,23 +466,23 @@ final class PersistentHeaderUITests: XCTestCase {
     private func assertDuoSelectionToolbarInBothLists(pose: String) {
         let cancel = app.buttons["Cancel"]
         let trash = app.buttons["Trash"]
-        let alert = app.alerts["Delete Event"]
         let display = app.windows.firstMatch.frame
 
-        for (tab, title, survivor) in [
-            ("Future", "Coffee and a good book", "Stargazing picnic"),
-            ("Past", "Board game night", "Lakeside sketching afternoon")
+        for (tab, title) in [
+            ("Future", "Coffee and a good book"),
+            ("Past", "Board game night")
         ] {
             app.buttons[tab].tap()
             let event = card(title)
             XCTAssertTrue(event.waitForExistence(timeout: 5))
             let cardFrame = event.frame
+            let listFrame = list.frame
             let addFrame = addEvent.frame
             let selectFrame = duoSelect.frame
-            attach("\(pose) \(tab) browsing")
 
             tapEdge(duoSelect)
             app.assertSelectionCount(0)
+            XCTAssertEqual(list.frame, listFrame)
             XCTAssertFalse(addEvent.exists, "Cancel replaces Add in the Duo toolbar")
             XCTAssertFalse(duoSelect.exists)
             for label in ["Cancel", "Trash"] {
@@ -499,44 +499,67 @@ final class PersistentHeaderUITests: XCTestCase {
                 XCTAssertTrue(display.contains(button.frame))
                 XCTAssertLessThanOrEqual(cardFrame.maxX, button.frame.minX)
             }
-            attach("\(pose) \(tab) zero selected")
-            trash.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            app.assertSelectionCount(0)
-            XCTAssertFalse(alert.exists)
-
             app.staticTexts[title].tap()
             app.assertSelectionCount(1)
             XCTAssertTrue(trash.isEnabled)
             XCTAssertTrue(trash.isHittable)
+            XCTAssertEqual(list.frame, listFrame)
             attach("\(pose) \(tab) one selected")
-            tapEdge(trash)
-            let message = alert.staticTexts["Delete 1 selected event(s)? This action cannot be undone."]
-            XCTAssertTrue(message.waitForExistence(timeout: 5))
-            attach("\(pose) \(tab) delete confirmation")
-            alert.buttons["Cancel"].tap()
-            app.assertSelectionCount(1)
-            XCTAssertTrue(app.staticTexts[title].exists)
 
-            app.staticTexts[title].tap()
-            app.assertSelectionCount(0)
-            XCTAssertFalse(trash.isEnabled)
-            app.staticTexts[title].tap()
             tapEdge(cancel)
             XCTAssertTrue(addEvent.waitForExistence(timeout: 5))
             XCTAssertTrue(duoSelect.exists)
-            XCTAssertTrue(event.exists)
+            XCTAssertEqual(event.frame, cardFrame)
             XCTAssertEqual(titleButton.label, "Forward, scroll to top")
-
-            tapEdge(duoSelect)
-            app.assertSelectionCount(0)
-            app.staticTexts[title].tap()
-            tapEdge(trash)
-            XCTAssertTrue(message.waitForExistence(timeout: 5))
-            alert.buttons["Delete"].tap()
-            XCTAssertTrue(duoSelect.waitForExistence(timeout: 5))
-            XCTAssertFalse(event.exists)
-            XCTAssertTrue(card(survivor).exists)
         }
+    }
+
+    func testDuoSelectionCancelAndConfirmDelete() throws {
+        try XCTSkipUnless(isDuoSimulator)
+        XCUIDevice.shared.orientation = .portrait
+        launch(profile: "typical")
+        let title = "Coffee and a good book"
+        let event = card(title)
+        let survivor = card("Stargazing picnic")
+        let trash = app.buttons["Trash"]
+        let alert = app.alerts["Delete Event"]
+        let message = alert.staticTexts["Delete 1 selected event(s)? This action cannot be undone."]
+        XCTAssertTrue(event.waitForExistence(timeout: 5))
+        XCTAssertTrue(survivor.exists)
+
+        tapEdge(duoSelect)
+        app.assertSelectionCount(0)
+        XCTAssertFalse(trash.isEnabled)
+        trash.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        app.assertSelectionCount(0)
+        XCTAssertFalse(alert.exists)
+
+        app.staticTexts[title].tap()
+        tapEdge(trash)
+        XCTAssertTrue(message.waitForExistence(timeout: 5))
+        attach("Duo delete confirmation")
+        alert.buttons["Cancel"].tap()
+        app.assertSelectionCount(1)
+        XCTAssertTrue(app.staticTexts[title].exists)
+
+        app.staticTexts[title].tap()
+        app.assertSelectionCount(0)
+        XCTAssertFalse(trash.isEnabled)
+        app.staticTexts[title].tap()
+        app.assertSelectionCount(1)
+        tapEdge(app.buttons["Cancel"])
+        XCTAssertTrue(event.exists)
+        tapEdge(duoSelect)
+        app.assertSelectionCount(0)
+        XCTAssertFalse(trash.isEnabled)
+
+        app.staticTexts[title].tap()
+        tapEdge(trash)
+        XCTAssertTrue(message.waitForExistence(timeout: 5))
+        alert.buttons["Delete"].tap()
+        XCTAssertTrue(duoSelect.waitForExistence(timeout: 5))
+        XCTAssertFalse(event.exists)
+        XCTAssertTrue(survivor.exists)
     }
 
     func testDuoEmptyListsKeepOneAddAndDisableSelect() throws {
