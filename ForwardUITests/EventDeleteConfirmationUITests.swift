@@ -41,7 +41,7 @@ final class EventDeleteConfirmationUITests: XCTestCase {
         let message = "Delete 2 selected event(s)? This action cannot be undone."
         XCTAssertTrue(app.alerts.staticTexts[message].waitForExistence(timeout: 5))
         app.alerts.buttons["Cancel"].tap()
-        XCTAssertTrue(app.staticTexts["2 selected"].waitForExistence(timeout: 5))
+        app.assertSelectionCount(2)
         XCTAssertFalse(app.buttons["Past"].isEnabled)
         app.buttons["Trash"].tap()
         XCTAssertTrue(app.alerts.staticTexts[message].waitForExistence(timeout: 5))

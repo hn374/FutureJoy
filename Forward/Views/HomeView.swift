@@ -254,26 +254,16 @@ struct HomeView: View {
     private func standardHeaderContent(scrollProxy: ScrollViewProxy, usesDuoHomeToolbar: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
-                StableHeaderLayout(spacing: 8) {
-                    appTitle(scrollProxy: scrollProxy)
+                if usesDuoHomeToolbar {
+                    appTitle(scrollProxy: scrollProxy, wraps: true, alignment: .center)
                         .accessibilitySortPriority(2)
-                    leadingHeaderAction(showsSelect: !usesDuoHomeToolbar)
-                        .accessibilitySortPriority(3)
-                    trailingHeaderActions(showsAdd: !usesDuoHomeToolbar)
-                    maximumLeadingAction(showsSelect: !usesDuoHomeToolbar)
-                        .hidden()
-                        .accessibilityHidden(true)
-                        .allowsHitTesting(false)
-                    maximumTrailingActions(showsAdd: !usesDuoHomeToolbar)
-                        .hidden()
-                        .accessibilityHidden(true)
-                        .allowsHitTesting(false)
-                }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.white)
-
-                if viewModel.isSelectionMode {
-                    selectionCount
+                        .frame(maxWidth: .infinity)
+                        .foregroundStyle(.white)
+                } else {
+                    headerWithActions(scrollProxy: scrollProxy)
+                    if viewModel.isSelectionMode {
+                        selectionCount
+                    }
                 }
             }
             .padding(.horizontal, 24)
@@ -282,6 +272,26 @@ struct HomeView: View {
 
             eventListTabs()
         }
+    }
+
+    private func headerWithActions(scrollProxy: ScrollViewProxy) -> some View {
+        StableHeaderLayout(spacing: 8) {
+            appTitle(scrollProxy: scrollProxy)
+                .accessibilitySortPriority(2)
+            leadingHeaderAction
+                .accessibilitySortPriority(3)
+            trailingHeaderActions
+            maximumLeadingAction
+                .hidden()
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
+            maximumTrailingActions
+                .hidden()
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
+        }
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(.white)
     }
 
     private func compactDuoHeaderContent(scrollProxy: ScrollViewProxy, topInset: CGFloat, raisesTitle: Bool) -> some View {
@@ -305,26 +315,17 @@ struct HomeView: View {
                 }
                 .padding(.horizontal, headerHorizontalPadding)
 
-                VStack(spacing: 0) {
-                    compactTitleSlot(scrollProxy: scrollProxy, isVisible: !raisesTitle, wraps: true)
-                        .padding(.horizontal, headerHorizontalPadding)
-                    eventListTabs()
+                VStack(alignment: .leading, spacing: 0) {
+                    if !raisesTitle {
+                        appTitle(scrollProxy: scrollProxy, wraps: true)
+                            .accessibilitySortPriority(2)
+                    }
+                    eventListTabs(compactInline: true)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
+                .padding(.horizontal, headerHorizontalPadding)
             }
             .padding(.top, 4)
-
-            if viewModel.isSelectionMode {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        leadingHeaderAction(showsSelect: false)
-                        Spacer(minLength: 8)
-                        trailingHeaderActions(showsAdd: false)
-                    }
-                    selectionCount
-                }
-                .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 24)
-            }
         }
         .foregroundStyle(.white)
         .overlay {
@@ -338,13 +339,13 @@ struct HomeView: View {
     }
 
     @ViewBuilder
-    private func compactTitleSlot(scrollProxy: ScrollViewProxy, isVisible: Bool, wraps: Bool = false) -> some View {
+    private func compactTitleSlot(scrollProxy: ScrollViewProxy, isVisible: Bool) -> some View {
         // Keep the title's space in the tab row so the tabs stay in place when it moves up.
         if isVisible {
-            appTitle(scrollProxy: scrollProxy, wraps: wraps)
+            appTitle(scrollProxy: scrollProxy)
                 .accessibilitySortPriority(2)
         } else {
-            appTitleLabel(wraps: wraps)
+            appTitleLabel()
                 .hidden()
                 .accessibilityHidden(true)
                 .allowsHitTesting(false)
@@ -408,31 +409,59 @@ struct HomeView: View {
         .accessibilityHint(viewModel.isSelectionMode ? "Tap Cancel to switch lists" : "")
     }
 
-    private func appTitle(scrollProxy: ScrollViewProxy, wraps: Bool = false) -> some View {
+    private var duoSelectionCount: Int? {
+        usesDuoHomeToolbar && viewModel.isSelectionMode ? viewModel.selectedEventIDs.count : nil
+    }
+
+    private var titleAccessibilityLabel: String {
+        guard let count = duoSelectionCount else { return "Forward, scroll to top" }
+        return count == 0 ? "Select Events, 0 selected, scroll to top" : "\(count) selected, scroll to top"
+    }
+
+    private func appTitle(scrollProxy: ScrollViewProxy, wraps: Bool = false, alignment: Alignment = .leading) -> some View {
         Button {
             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) {
                 scrollProxy.scrollTo(topAnchorID, anchor: .top)
             }
         } label: {
-            appTitleLabel(wraps: wraps)
+            appTitleLabel(wraps: wraps, alignment: alignment)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Forward, scroll to top")
+        .accessibilityLabel(titleAccessibilityLabel)
         .accessibilityHint("Scrolls to the beginning of the current list")
         .accessibilityIdentifier("Scroll to top")
         .accessibilityAddTraits(.isHeader)
     }
 
-    private func appTitleLabel(wraps: Bool = false) -> some View {
-        Text("Forward")
-            .font(.title2.bold())
-            .fixedSize(horizontal: !wraps, vertical: true)
-            .padding(.horizontal, 4)
-            .frame(minWidth: 44, minHeight: 44)
+    private func appTitleLabel(wraps: Bool = false, alignment: Alignment = .leading) -> some View {
+        ZStack(alignment: alignment) {
+            if usesDuoHomeToolbar {
+                // Measure the same slot for browsing, selecting and the raised title's clearance check.
+                Group {
+                    Text("Select Events")
+                    Text("\(viewModel.events.count) Selected").monospacedDigit()
+                }
+                .hidden()
+                .accessibilityHidden(true)
+            }
+            if let count = duoSelectionCount {
+                if count == 0 {
+                    Text("Select Events")
+                } else {
+                    Text("\(count) Selected").monospacedDigit()
+                }
+            } else {
+                Text("Forward")
+            }
+        }
+        .font(.title2.bold())
+        .fixedSize(horizontal: !wraps, vertical: true)
+        .padding(.horizontal, 4)
+        .frame(minWidth: 44, minHeight: 44)
     }
 
-    private func leadingHeaderAction(showsSelect: Bool) -> some View {
+    private var leadingHeaderAction: some View {
         ZStack {
             if viewModel.isSelectionMode {
                 Button {
@@ -441,23 +470,16 @@ struct HomeView: View {
                     headerTextLabel("Cancel")
                 }
                 .buttonStyle(.plain)
-            } else if showsSelect {
-                if viewModel.events.isEmpty {
-                    headerTextLabel("Select")
-                        .hidden()
-                } else {
-                    Button {
-                        viewModel.enterSelectionMode()
-                    } label: {
-                        headerTextLabel("Select")
-                    }
-                    .buttonStyle(.plain)
-                }
+            } else if viewModel.events.isEmpty {
+                headerTextLabel("Select")
+                    .hidden()
             } else {
-                Color.clear
-                    .frame(width: 0, height: 0)
-                    .accessibilityHidden(true)
-                    .allowsHitTesting(false)
+                Button {
+                    viewModel.enterSelectionMode()
+                } label: {
+                    headerTextLabel("Select")
+                }
+                .buttonStyle(.plain)
             }
         }
     }
@@ -471,7 +493,7 @@ struct HomeView: View {
             .fixedSize(horizontal: true, vertical: false)
     }
 
-    private func trailingHeaderActions(showsAdd: Bool) -> some View {
+    private var trailingHeaderActions: some View {
         HStack(spacing: 8) {
             if viewModel.isSelectionMode {
                 Button {
@@ -483,27 +505,21 @@ struct HomeView: View {
                 .accessibilityLabel("Trash")
                 .disabled(viewModel.selectedEventIDs.isEmpty)
             }
-            if showsAdd {
-                addEventButton { addEventLabel }
-            }
+            addEventButton { addEventLabel }
         }
     }
 
-    private func maximumLeadingAction(showsSelect: Bool) -> some View {
+    private var maximumLeadingAction: some View {
         ZStack {
-            if showsSelect {
-                headerTextLabel("Select")
-            }
+            headerTextLabel("Select")
             headerTextLabel("Cancel")
         }
     }
 
-    private func maximumTrailingActions(showsAdd: Bool) -> some View {
+    private var maximumTrailingActions: some View {
         HStack(spacing: 8) {
             trashLabel
-            if showsAdd {
-                addEventLabel
-            }
+            addEventLabel
         }
         .fixedSize()
     }
@@ -519,43 +535,62 @@ struct HomeView: View {
     private var duoToolbarHeight: CGFloat { 2 * duoActionSize + duoActionSpacing }
 
     private var duoHomeToolbar: some View {
-        ZStack(alignment: .top) {
-            // Reserve the same footprint when Select is hidden, outside the button group.
+        VStack(spacing: duoActionSpacing) {
+            if viewModel.isSelectionMode {
+                Button {
+                    viewModel.exitSelectionMode()
+                } label: {
+                    duoActionSymbol("xmark")
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Cancel")
+
+                Button {
+                    viewModel.confirmDeleteSelected()
+                } label: {
+                    duoActionSymbol("trash", color: Color(red: 1, green: 0.73, blue: 0.79))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Trash")
+                .disabled(viewModel.selectedEventIDs.isEmpty)
+                .opacity(viewModel.selectedEventIDs.isEmpty ? 0.45 : 1)
+            } else {
+                addEventButton { duoActionSymbol("plus") }
+                Button {
+                    viewModel.enterSelectionMode()
+                } label: {
+                    duoActionSymbol("checkmark.circle")
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Select")
+                .accessibilityIdentifier("duo-select-events")
+                .disabled(viewModel.events.isEmpty)
+                .opacity(viewModel.events.isEmpty ? 0.45 : 1)
+            }
+        }
+        .overlay {
+            if viewModel.isSelectionMode {
+                Rectangle()
+                    .fill(.white.opacity(0.28))
+                    .frame(width: 28, height: 1)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .background {
             Color.clear
-                .frame(width: duoToolbarWidth, height: duoToolbarHeight)
+                .frame(width: duoToolbarWidth)
+                .glassEffect(.regular.tint(Color(white: 0.18).opacity(0.88)), in: .capsule)
                 .accessibilityHidden(true)
                 .allowsHitTesting(false)
-
-            VStack(spacing: duoActionSpacing) {
-                addEventButton { duoActionSymbol("plus") }
-                if !viewModel.isSelectionMode {
-                    Button {
-                        viewModel.enterSelectionMode()
-                    } label: {
-                        duoActionSymbol("checkmark.circle")
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Select")
-                    .accessibilityIdentifier("duo-select-events")
-                    .disabled(viewModel.events.isEmpty)
-                    .opacity(viewModel.events.isEmpty ? 0.45 : 1)
-                }
-            }
-            .accessibilityElement(children: .contain)
-            .background {
-                Color.clear
-                    .frame(width: duoToolbarWidth)
-                    .glassEffect(.regular.tint(Color(white: 0.18).opacity(0.88)), in: .capsule)
-                    .accessibilityHidden(true)
-                    .allowsHitTesting(false)
-            }
         }
     }
 
-    private func duoActionSymbol(_ symbol: String) -> some View {
+    private func duoActionSymbol(_ symbol: String, color: Color = .white) -> some View {
         Image(systemName: symbol)
             .font(.system(size: min(duoSymbolSize, 32), weight: .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(color)
             .frame(width: duoActionSize, height: duoActionSize)
             .contentShape(Rectangle())
     }

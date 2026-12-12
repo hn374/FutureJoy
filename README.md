@@ -38,8 +38,8 @@ sits near the physical right edge when the corner below the status controls is
 clear. In unfolded landscape, the toolbar sits near the physical right edge
 with a safe inset, and the event cards extend toward it with a consistent gap.
 Narrow Duo displays use tighter card spacing. Both actions are available from
-Future and Past, and Select is disabled when the active list is empty. The **+**
-stays in place during selection. Other iPhones use **+ Add** in the header and also
+Future and Past, and Select is disabled when the active list is empty. Other
+iPhones use **+ Add** in the header and also
 show an inline **Add New Event** button when Future has no events. Past shows
 its own empty-state message.
 The creation form has one scrolling column that grows with Dynamic Type. Tap
@@ -48,9 +48,14 @@ The creation form has one scrolling column that grows with Dynamic Type. Tap
 return to the form actions. **Create Event** saves the draft, and **Cancel**
 closes the sheet without saving.
 Tap **Forward** to return the current list to the top. Use **Select** for bulk
-deletion. Selection mode shows **Cancel** and **Trash** in the header, and
-**Add Event** remains available.
-Opening, cancelling, or saving creation preserves the active tab and selections.
+deletion. On Duo, the lower-right toolbar switches to **Cancel (×)** above
+**Trash**. The title changes to **Select Events**, then **1 Selected**,
+**2 Selected**, and so on. Tap the title to scroll to the top without losing
+your selection. **Cancel** restores **Forward** and **Add / Select**.
+**Trash** is disabled until you select an event and opens a confirmation
+before deleting. Other iPhones show **Cancel** and **Trash** in
+the header and keep **Add Event** available during selection.
+Opening, cancelling, or saving creation preserves the active tab and any selections.
 Events created from Past appear in Future when you switch back to it.
 Tap a card to open its details and use the edit control to make changes.
 Switch to **Past** to review archived events. Events before today are archived
@@ -233,8 +238,9 @@ the blank right gutter scroll the active Future or Past list. Gutter swipes
 should leave Add and Select inactive. Tap each action to verify it still works.
 Tap the Forward title to scroll the active list to its beginning with a brief
 ease-in-out transition; Reduce Motion makes that reset immediate. The title
-retains its accessible “Forward, scroll to top” label. Title regression tests
-check both long lists return to their original top, repeated activation, and
+announces “Forward, scroll to top” while browsing. In Duo selection mode it
+announces the selected count and scroll action, including at zero.
+Title regression tests check both long lists return to their original top, repeated activation, and
 empty/short list stability. For motion verification, use the Busy sample profile
 in both tabs: tap the title from the middle and bottom, interrupt with a drag,
 and tap again during the transition. Repeat with Settings → Accessibility →
@@ -253,14 +259,18 @@ SDK in both the Closed and Open poses. Check the active display before each run
 and use Device Hub to fold and unfold with the same keyboard or calendar open.
 Verify that the draft text and selected date survive a round trip.
 Check the Duo toolbar in Closed, Open portrait and Open landscape at standard
-and largest Dynamic Type in both tabs. Verify Add above Select, one tap per
-action, 44-point targets, and clearance from the system indicators, last card
-and full feedback banner. In Open landscape, check that both lists' cards have
+and largest Dynamic Type in both tabs. Verify Add above Select while browsing
+and Cancel above Trash while selecting, with 44-point targets and clearance
+from the system indicators, last card and full feedback banner. Check that
+entering and leaving selection keeps both tabs and cards in place, preserves
+card width, and shows the count only in the title. Trash stays disabled when
+nothing is selected. In Open landscape, check that both lists' cards have
 the same right edge and that their trailing actions clear the toolbar. Check
 symbol contrast with the system glass and accessibility settings. Fold and
 unfold with selected rows and again with an open, unsaved draft, then verify the
 active tab, selected rows, and draft fields.
-On a physical Duo, check VoiceOver activation of **Add Event** and **Select**.
+On a physical Duo, check VoiceOver activation of **Add Event**, **Select**,
+**Cancel**, and **Trash**.
 On a standard iPhone, smoke-test the header actions and empty Future inline Add.
 Other UI cases and template UI launch/performance tests are outside this initial gate.
 Simulator boot overlaps the build; the script waits for boot to finish before
