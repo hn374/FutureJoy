@@ -52,13 +52,19 @@ final class StableHeaderUITests: XCTestCase {
             for tab in ["Future", "Past"] {
                 app.buttons[tab].tap()
                 let baseline = title.frame
+                let tabsAndList = [app.buttons["Future"], app.buttons["Past"], app.scrollViews.firstMatch]
+                let frames = tabsAndList.map(\.frame)
                 if !largeText && !isDuoSimulator {
                     XCTAssertEqual(title.frame.midY, app.buttons["Select"].frame.midY, accuracy: 1)
                 }
                 XCTAssertTrue(app.buttons["persistent-add-event"].isHittable)
                 attach("\(tab) before selection \(largeText)")
                 app.buttons["Select"].tap()
-                XCTAssertTrue(app.staticTexts["0 selected"].waitForExistence(timeout: 5))
+                app.assertSelectionCount(0)
+                if isDuoSimulator {
+                    XCTAssertEqual(tabsAndList.map(\.frame), frames)
+                    XCTAssertTrue(frames.allSatisfy { !title.frame.intersects($0) })
+                }
                 assertTitle(at: baseline)
                 assertControl(app.buttons["Cancel"])
                 assertControl(app.buttons["Trash"], enabled: false)
@@ -66,7 +72,7 @@ final class StableHeaderUITests: XCTestCase {
                 let event = app.scrollViews.staticTexts[eventName]
                 if !event.isHittable { app.scrollViews.firstMatch.swipeUp() }
                 event.tap()
-                XCTAssertTrue(app.staticTexts["1 selected"].exists)
+                app.assertSelectionCount(1)
                 assertTitle(at: baseline)
                 app.buttons["Trash"].tap()
                 XCTAssertTrue(app.alerts.buttons["Delete"].waitForExistence(timeout: 5))
@@ -74,6 +80,7 @@ final class StableHeaderUITests: XCTestCase {
                 assertTitle(at: baseline)
                 attach("\(tab) selection \(largeText)")
                 app.buttons["Cancel"].tap()
+                if isDuoSimulator { XCTAssertEqual(tabsAndList.map(\.frame), frames) }
                 assertTitle(at: baseline)
             }
         }
@@ -172,13 +179,13 @@ final class StableHeaderUITests: XCTestCase {
         XCTAssertEqual(actual.minY, baseline.minY, accuracy: 1, file: file, line: line)
         XCTAssertEqual(actual.width, baseline.width, accuracy: 1, file: file, line: line)
         XCTAssertEqual(actual.height, baseline.height, accuracy: 1, file: file, line: line)
-        XCTAssertTrue(app.frame.contains(actual), file: file, line: line)
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(actual), file: file, line: line)
         XCTAssertEqual(app.buttons.matching(identifier: "Scroll to top").count, 1, file: file, line: line)
     }
 
     private func assertControl(_ control: XCUIElement, enabled: Bool = true) {
         XCTAssertTrue(control.exists)
-        XCTAssertTrue(app.frame.contains(control.frame))
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(control.frame))
         // AX frames can report 44 as 43.99999999999997 after coordinate conversion.
         XCTAssertGreaterThanOrEqual(control.frame.width, 44 - 0.001)
         XCTAssertGreaterThanOrEqual(control.frame.height, 44 - 0.001)
@@ -187,7 +194,7 @@ final class StableHeaderUITests: XCTestCase {
     }
 
     private func attach(_ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
+        let attachment = XCTAttachment(screenshot: app.headerScreenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)

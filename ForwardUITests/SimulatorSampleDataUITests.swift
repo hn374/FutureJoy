@@ -146,7 +146,7 @@ final class SimulatorSampleDataUITests: XCTestCase {
         app.buttons["Select"].tap()
         let selected = app.staticTexts[selectedTitle]
         selected.tap()
-        XCTAssertTrue(app.staticTexts["1 selected"].waitForExistence(timeout: 5))
+        app.assertSelectionCount(1)
 
         let last = app.staticTexts[lastTitle]
         // Distinct dates keep the selected event first and the tenth event beyond the viewport.
@@ -155,7 +155,7 @@ final class SimulatorSampleDataUITests: XCTestCase {
         XCTAssertFalse(selected.isHittable, "The selected card must leave the visible viewport")
         scroll(until: selected, direction: .down)
         XCTAssertTrue(selected.isHittable)
-        XCTAssertTrue(app.staticTexts["1 selected"].exists)
+        app.assertSelectionCount(1)
 
         app.buttons["Trash"].tap()
         XCTAssertTrue(app.alerts.staticTexts["Delete 1 selected event(s)? This action cannot be undone."].waitForExistence(timeout: 5))

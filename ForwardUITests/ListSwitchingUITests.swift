@@ -29,11 +29,11 @@ final class ListSwitchingUITests: XCTestCase {
         XCTAssertTrue(future.waitForExistence(timeout: 5))
         app.buttons["Select"].tap()
         app.staticTexts["Coffee and a good book"].tap()
-        XCTAssertTrue(app.staticTexts["1 selected"].waitForExistence(timeout: 5))
+        app.assertSelectionCount(1)
         attach("Switching disabled during selection")
         // Tap the destination's position: no switch or selection loss may occur.
         app.buttons["Past"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(app.staticTexts["1 selected"].exists)
+        app.assertSelectionCount(1)
         XCTAssertTrue(app.staticTexts["Coffee and a good book"].exists)
         app.buttons["Cancel"].tap()
         switchTo("Past")

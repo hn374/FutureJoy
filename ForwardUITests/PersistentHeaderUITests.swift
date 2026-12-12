@@ -61,6 +61,8 @@ final class PersistentHeaderUITests: XCTestCase {
         XCTAssertLessThan(title.midX, window.midX)
         XCTAssertLessThanOrEqual(title.maxY, min(futureFrame.minY, pastFrame.minY) + 1,
                                 "Forward should be above the tab row")
+        XCTAssertLessThanOrEqual(min(futureFrame.minY, pastFrame.minY) - title.maxY, 13,
+                                 "A raised title should not leave an empty row above the tabs")
     }
 
     func testUnfoldedPortraitHomeHeaderKeepsListsNearTheTop() throws {
@@ -104,7 +106,7 @@ final class PersistentHeaderUITests: XCTestCase {
                 XCTAssertTrue(app.buttons[tab].isSelected)
                 for (index, control) in controls.enumerated() {
                     let frame = frames[index]
-                    XCTAssertTrue(control.isHittable)
+                    XCTAssertTrue(control.isHittable, "\(configuration) \(control.label) at \(frame)")
                     XCTAssertTrue(window.contains(frame))
                     XCTAssertGreaterThanOrEqual(frame.width, 44 - 0.001)
                     XCTAssertGreaterThanOrEqual(frame.height, 44 - 0.001)
@@ -243,7 +245,7 @@ final class PersistentHeaderUITests: XCTestCase {
             XCTAssertGreaterThan(second.frame.minY, scrolledY + 30, "\(tab) should scroll down from the right gutter")
             XCTAssertTrue(app.buttons[tab].isSelected)
             XCTAssertFalse(app.textFields["event-creation-name"].exists)
-            XCTAssertFalse(app.staticTexts["0 selected"].exists)
+            XCTAssertEqual(titleButton.label, "Forward, scroll to top")
 
             second.tap()
             let back = app.buttons["Back"]
@@ -256,7 +258,7 @@ final class PersistentHeaderUITests: XCTestCase {
         XCTAssertTrue(app.textFields["event-creation-name"].waitForExistence(timeout: 5))
         closeCreation()
         tapEdge(duoSelect)
-        XCTAssertTrue(app.staticTexts["0 selected"].waitForExistence(timeout: 5))
+        app.assertSelectionCount(0)
     }
 
     func testFoldedDuoToolbarUsesThePhysicalRightCorner() throws {
@@ -285,7 +287,7 @@ final class PersistentHeaderUITests: XCTestCase {
         closeCreation()
         XCTAssertTrue(app.buttons["Past"].isSelected)
         duoSelect.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        XCTAssertTrue(app.staticTexts["0 selected"].waitForExistence(timeout: 5))
+        app.assertSelectionCount(0)
     }
 
     func testUnfoldedLandscapeDuoToolbarUsesThePhysicalRightCorner() throws {
@@ -367,11 +369,67 @@ final class PersistentHeaderUITests: XCTestCase {
             closeCreation()
             XCTAssertTrue(app.buttons[tab].isSelected)
             duoSelect.coordinate(withNormalizedOffset: rightSide).tap()
-            XCTAssertTrue(app.staticTexts["0 selected"].waitForExistence(timeout: 5))
+            app.assertSelectionCount(0)
             app.staticTexts[title].tap()
-            XCTAssertTrue(app.staticTexts["1 selected"].waitForExistence(timeout: 5))
+            app.assertSelectionCount(1)
             app.buttons["Cancel"].tap()
             XCTAssertTrue(duoSelect.waitForExistence(timeout: 5))
+        }
+    }
+
+    func testDuoSelectionTitleAndScrollInPortrait() throws {
+        try XCTSkipUnless(isDuoSimulator)
+        XCUIDevice.shared.orientation = .portrait
+        try assertDuoSelectionTitleAndScroll(landscape: false)
+    }
+
+    func testDuoSelectionTitleAndScrollInLandscape() throws {
+        try XCTSkipUnless(isDuoSimulator)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        try assertDuoSelectionTitleAndScroll(landscape: true)
+    }
+
+    private func assertDuoSelectionTitleAndScroll(landscape: Bool) throws {
+        launch(profile: "busy")
+        XCTAssertTrue(titleButton.waitForExistence(timeout: 5))
+        let display = app.windows.firstMatch.frame
+        try XCTSkipUnless((display.width > display.height) == landscape,
+                          "The active display did not rotate to the requested orientation: \(display)")
+        for (tab, first, second) in [("Future", "Busy event 101", "Busy event 102"),
+                                     ("Past", "Busy event 100", "Busy event 99")] {
+            app.buttons[tab].tap()
+            XCTAssertTrue(card(first).waitForExistence(timeout: 5))
+            let controls = [titleButton, app.buttons["Future"], app.buttons["Past"], list]
+            let baseline = controls.map(\.frame)
+            let firstFrame = card(first).frame
+            XCTAssertEqual(titleButton.label, "Forward, scroll to top")
+            duoSelect.tap()
+            app.assertSelectionCount(0)
+            XCTAssertEqual(controls.map(\.frame), baseline)
+            XCTAssertTrue(titleButton.isHittable)
+            let selected = list.staticTexts[first]
+            let next = list.staticTexts[second]
+            let top = selected.frame.minY
+            selected.tap()
+            app.assertSelectionCount(1)
+            if !next.isHittable { list.swipeUp(velocity: .slow) }
+            next.tap()
+            app.assertSelectionCount(2)
+            XCTAssertEqual(controls.map(\.frame), baseline)
+            attach("\(tab) two selected")
+            next.tap()
+            app.assertSelectionCount(1)
+            list.swipeUp()
+            XCTAssertFalse(selected.isHittable)
+            titleButton.tap()
+            XCTAssertTrue(selected.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            XCTAssertEqual(selected.frame.minY, top, accuracy: 2)
+            app.assertSelectionCount(1)
+            app.buttons["Cancel"].tap()
+            XCTAssertEqual(titleButton.label, "Forward, scroll to top")
+            XCTAssertEqual(controls.map(\.frame), baseline)
+            XCTAssertEqual(card(first).frame, firstFrame)
         }
     }
 
@@ -424,7 +482,7 @@ final class PersistentHeaderUITests: XCTestCase {
             attach("\(pose) \(tab) browsing")
 
             tapEdge(duoSelect)
-            XCTAssertTrue(app.staticTexts["0 selected"].waitForExistence(timeout: 5))
+            app.assertSelectionCount(0)
             XCTAssertFalse(addEvent.exists, "Cancel replaces Add in the Duo toolbar")
             XCTAssertFalse(duoSelect.exists)
             for label in ["Cancel", "Trash"] {
@@ -443,11 +501,11 @@ final class PersistentHeaderUITests: XCTestCase {
             }
             attach("\(pose) \(tab) zero selected")
             trash.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            XCTAssertTrue(app.staticTexts["0 selected"].exists)
+            app.assertSelectionCount(0)
             XCTAssertFalse(alert.exists)
 
             app.staticTexts[title].tap()
-            XCTAssertTrue(app.staticTexts["1 selected"].waitForExistence(timeout: 5))
+            app.assertSelectionCount(1)
             XCTAssertTrue(trash.isEnabled)
             XCTAssertTrue(trash.isHittable)
             attach("\(pose) \(tab) one selected")
@@ -456,21 +514,21 @@ final class PersistentHeaderUITests: XCTestCase {
             XCTAssertTrue(message.waitForExistence(timeout: 5))
             attach("\(pose) \(tab) delete confirmation")
             alert.buttons["Cancel"].tap()
-            XCTAssertTrue(app.staticTexts["1 selected"].waitForExistence(timeout: 5))
+            app.assertSelectionCount(1)
             XCTAssertTrue(app.staticTexts[title].exists)
 
             app.staticTexts[title].tap()
-            XCTAssertTrue(app.staticTexts["0 selected"].waitForExistence(timeout: 5))
+            app.assertSelectionCount(0)
             XCTAssertFalse(trash.isEnabled)
             app.staticTexts[title].tap()
             tapEdge(cancel)
             XCTAssertTrue(addEvent.waitForExistence(timeout: 5))
             XCTAssertTrue(duoSelect.exists)
             XCTAssertTrue(event.exists)
-            XCTAssertFalse(app.staticTexts["1 selected"].exists)
+            XCTAssertEqual(titleButton.label, "Forward, scroll to top")
 
             tapEdge(duoSelect)
-            XCTAssertTrue(app.staticTexts["0 selected"].waitForExistence(timeout: 5))
+            app.assertSelectionCount(0)
             app.staticTexts[title].tap()
             tapEdge(trash)
             XCTAssertTrue(message.waitForExistence(timeout: 5))
@@ -630,18 +688,18 @@ final class PersistentHeaderUITests: XCTestCase {
         XCTAssertTrue(card("Coffee and a good book").waitForExistence(timeout: 10))
         tapEdge(app.buttons["Select"])
         XCTAssertEqual(addEvent.exists, !isDuoSimulator)
-        XCTAssertTrue(app.staticTexts["0 selected"].exists)
+        app.assertSelectionCount(0)
         app.staticTexts["Coffee and a good book"].tap()
         app.buttons["Trash"].tap()
         XCTAssertTrue(app.alerts.buttons["Delete"].waitForExistence(timeout: 5))
         app.alerts.buttons["Cancel"].tap()
-        XCTAssertTrue(app.staticTexts["1 selected"].exists)
+        app.assertSelectionCount(1)
         attach("Header selection")
         tapEdge(app.buttons["Cancel"])
         XCTAssertTrue(card("Coffee and a good book").exists)
         XCTAssertTrue(addEvent.isHittable)
         tapEdge(app.buttons["Select"])
-        XCTAssertTrue(app.staticTexts["0 selected"].exists)
+        app.assertSelectionCount(0)
         XCTAssertFalse(app.buttons["Trash"].isEnabled)
         tapEdge(app.buttons["Cancel"])
         relaunch(profile: "typical")
@@ -680,7 +738,7 @@ final class PersistentHeaderUITests: XCTestCase {
         XCTAssertTrue(app.textFields["event-creation-name"].waitForExistence(timeout: 5))
         closeCreation()
         tapEdge(app.buttons["Select"])
-        XCTAssertTrue(app.staticTexts["0 selected"].exists)
+        app.assertSelectionCount(0)
         XCTAssertEqual(addEvent.exists, !isDuoSimulator)
         let actions = [app.buttons["Cancel"], app.buttons["Trash"], titleButton]
         for button in isDuoSimulator ? actions : actions + [addEvent] {
@@ -691,7 +749,7 @@ final class PersistentHeaderUITests: XCTestCase {
             tapEdge(addEvent)
             closeCreation()
         }
-        XCTAssertTrue(app.staticTexts["0 selected"].exists)
+        app.assertSelectionCount(0)
         attach("Accessibility selection header")
         tapEdge(app.buttons["Cancel"])
         app.buttons["Past"].tap()
@@ -870,10 +928,35 @@ final class PersistentHeaderUITests: XCTestCase {
     }
 
     private func attach(_ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
+        let attachment = XCTAttachment(screenshot: app.headerScreenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+}
+
+extension XCUIApplication {
+    func headerScreenshot() -> XCUIScreenshot {
+        // On an open Duo, the default screenshot captures the inactive outer display.
+        let window = windows.firstMatch.frame
+        if ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] == "iPhone19,4",
+           min(window.width, window.height) >= 500, let inner = XCUIScreen.screens.dropFirst().first {
+            return inner.screenshot()
+        }
+        return screenshot()
+    }
+
+    func assertSelectionCount(_ count: Int, file: StaticString = #filePath, line: UInt = #line) {
+        let title = buttons["Scroll to top"]
+        let row = staticTexts["\(count) selected"]
+        if ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] == "iPhone19,4" {
+            let label = count == 0 ? "Select Events, 0 selected" : "\(count) selected"
+            XCTAssertEqual(title.label, "\(label), scroll to top", file: file, line: line)
+            XCTAssertFalse(row.exists, file: file, line: line)
+        } else {
+            XCTAssertTrue(row.waitForExistence(timeout: 5), file: file, line: line)
+            XCTAssertEqual(title.label, "Forward, scroll to top", file: file, line: line)
+        }
     }
 }
 #endif
