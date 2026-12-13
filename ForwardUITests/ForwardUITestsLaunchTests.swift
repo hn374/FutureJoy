@@ -5,6 +5,7 @@
 //  Created by Hoang Nguyen on 12/5/25.
 //
 
+#if DEBUG && targetEnvironment(simulator)
 import XCTest
 
 final class ForwardUITestsLaunchTests: XCTestCase {
@@ -20,6 +21,7 @@ final class ForwardUITestsLaunchTests: XCTestCase {
     @MainActor
     func testLaunch() throws {
         let app = XCUIApplication()
+        app.launchArguments = ["--storage-test-run", UUID().uuidString]
         app.launch()
 
         // Insert steps here to perform after app launch but before taking a screenshot,
@@ -31,3 +33,4 @@ final class ForwardUITestsLaunchTests: XCTestCase {
         add(attachment)
     }
 }
+#endif

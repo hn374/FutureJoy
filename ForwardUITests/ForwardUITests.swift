@@ -5,6 +5,7 @@
 //  Created by Hoang Nguyen on 12/5/25.
 //
 
+#if DEBUG && targetEnvironment(simulator)
 import XCTest
 
 final class ForwardUITests: XCTestCase {
@@ -26,6 +27,7 @@ final class ForwardUITests: XCTestCase {
     func testExample() throws {
         // UI tests must launch the application that they test.
         let app = XCUIApplication()
+        app.launchArguments = ["--storage-test-run", UUID().uuidString]
         app.launch()
 
         // Use XCTAssert and related functions to verify your tests produce the correct results.
@@ -34,8 +36,11 @@ final class ForwardUITests: XCTestCase {
     @MainActor
     func testLaunchPerformance() throws {
         // This measures how long it takes to launch your application.
+        let app = XCUIApplication()
+        app.launchArguments = ["--storage-test-run", UUID().uuidString]
         measure(metrics: [XCTApplicationLaunchMetric()]) {
-            XCUIApplication().launch()
+            app.launch()
         }
     }
 }
+#endif

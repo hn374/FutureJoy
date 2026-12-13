@@ -26,6 +26,7 @@ final class PersistentHeaderUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let textSize = largeText ? "UICTContentSizeCategoryAccessibilityXXXL" : "UICTContentSizeCategoryL"
         app.launchArguments = [
+            "--storage-test-run", UUID().uuidString,
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
             "-AppleTextDirection", "NO", "-NSForceRightToLeftWritingDirection", "NO",
             "-UIPreferredContentSizeCategoryName", textSize
