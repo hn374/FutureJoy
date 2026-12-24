@@ -8,7 +8,7 @@ enum StorageTestLaunchMode {
     ) throws -> NormalEventStorage? {
         let runFlag = "--storage-test-run"
         let flags: Set<String> = [
-            "--fail-primary-open", "--fail-primary-read", "--fail-legacy-read",
+            "--fail-primary-open", "--fail-primary-read", "--fail-legacy-read", "--fail-past-list-read",
             "--fail-once", "--seed-legacy", "--empty-legacy"
         ]
         let reserved = flags.union([runFlag])
@@ -53,6 +53,8 @@ enum StorageTestLaunchMode {
         }
 
         var failures = options
+        let archivedEvent = Event(title: "Archived test event", emoji: "📅", date: .distantPast)
+        archivedEvent.isArchived = true
         func check(_ flag: String) throws {
             guard failures.contains(flag) else { return }
             if options.contains("--fail-once") { failures.remove(flag) }
@@ -68,6 +70,13 @@ enum StorageTestLaunchMode {
             initialRead: { context in
                 try check("--fail-primary-read")
                 try NormalEventStorage.checkRead(context)
+            },
+            fetchList: { context, descriptor in
+                if failures.contains("--fail-past-list-read"),
+                   try descriptor.predicate?.evaluate(archivedEvent) == true {
+                    try check("--fail-past-list-read")
+                }
+                return try context.fetch(descriptor)
             }
         )
     }

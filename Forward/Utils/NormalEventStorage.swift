@@ -17,6 +17,7 @@ final class NormalEventStorage {
     private let initialRead: @MainActor (ModelContext) throws -> Void
     private var container: ModelContainer?
     let legacy: LegacyEventRecovery
+    let fetchList: (ModelContext, FetchDescriptor<Event>) throws -> [Event]
 
     static var primaryConfiguration: ModelConfiguration {
         ModelConfiguration(schema: Schema([Event.self]), cloudKitDatabase: .private("iCloud.Hoang.Forward"))
@@ -28,12 +29,14 @@ final class NormalEventStorage {
         open: @escaping (ModelConfiguration) throws -> ModelContainer = { config in
             try ModelContainer(for: Event.self, configurations: config)
         },
-        initialRead: @escaping @MainActor (ModelContext) throws -> Void = checkRead
+        initialRead: @escaping @MainActor (ModelContext) throws -> Void = checkRead,
+        fetchList: @escaping (ModelContext, FetchDescriptor<Event>) throws -> [Event] = { try $0.fetch($1) }
     ) {
         self.configuration = configuration
         self.legacy = legacy
         self.open = open
         self.initialRead = initialRead
+        self.fetchList = fetchList
     }
 
     static func checkRead(_ context: ModelContext) throws {

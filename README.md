@@ -220,9 +220,11 @@ separate launch arguments. Add `--seed-legacy` to create a fictional older
 event on the first launch.
 Use `--empty-legacy` for an empty database or omit both flags for no legacy
 file. Reuse the UUID across launches to retain that run's two local paths.
-Leave sample mode off. Add `--fail-primary-open`, `--fail-primary-read` or
-`--fail-legacy-read` to exercise errors. Add `--fail-once` to let each failed
-operation succeed on Retry. These local simulations do not exercise cloud sync.
+Leave sample mode off. Add `--fail-primary-open`, `--fail-primary-read`, or
+`--fail-legacy-read` to exercise startup and recovery errors. Use
+`--fail-past-list-read` to exercise Home’s Retry after switching to Past.
+Add `--fail-once` to let each failed operation succeed on Retry.
+These local simulations do not exercise cloud sync.
 
 ## Continuous integration
 

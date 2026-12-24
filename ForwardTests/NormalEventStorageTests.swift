@@ -14,7 +14,7 @@ final class NormalEventStorageTests: EventListTestCase {
 
         let id = UUID().uuidString
         for args in [
-            ["--storage-test-run"], ["--storage-test-run", "../escape"], ["--fail-primary-open"],
+            ["--storage-test-run"], ["--storage-test-run", "../escape"], ["--fail-primary-open"], ["--fail-past-list-read"],
             ["--storage-test-run=\(id)"], ["--storage-test-run \(id)"], ["--fail-primary-open=true"],
             ["--storage-test-run", id, "--sample-data"], ["--storage-test-run", id, "--storage-test-run", id]
         ] {

@@ -57,7 +57,7 @@ struct ForwardApp: App {
         case .loading:
             ProgressView().task { storage.start() }
         case .ready(let primary):
-            HomeView(modelContext: primary.mainContext, legacy: storage.legacy)
+            HomeView(modelContext: primary.mainContext, legacy: storage.legacy, fetchList: storage.fetchList)
                 .modelContainer(primary)
         case .unavailable(let failure):
             ContentUnavailableView {

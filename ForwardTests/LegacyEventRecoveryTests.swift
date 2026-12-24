@@ -60,9 +60,9 @@ final class LegacyEventRecoveryTests: EventListTestCase {
     func testRepeatedReadsPreserveEveryVersion() async throws {
         let config = try makeStoreConfiguration()
         let reader = LegacyEventRecovery(sourceURL: config.url)
-        let original = try autoreleasepool {
+        let date = Date(timeIntervalSinceReferenceDate: 10_000)
+        let eventIDs = try autoreleasepool {
             let source = try ModelContainer(for: Event.self, configurations: config)
-            let date = Date(timeIntervalSinceReferenceDate: 10_000)
             let first = Event(title: "Picnic", emoji: "🌿", date: date, location: "Park", category: "Food", notes: "Tea")
             let second = Event(title: "Other version", emoji: "🥐", date: date)
             second.id = first.id
@@ -74,34 +74,34 @@ final class LegacyEventRecoveryTests: EventListTestCase {
                 source.mainContext.insert(row)
             }
             try source.mainContext.save()
-            let expected = rows.map { LegacyEventSnapshot($0) }
+            let eventIDs = rows.map(\.id)
             let wal = URL(fileURLWithPath: config.url.path + "-wal")
             XCTAssertGreaterThan(try Data(contentsOf: wal).count, 32)
             let snapshots = try reader.load()
-            XCTAssertEqual(snapshots.count, rows.count)
             XCTAssertEqual(Set(snapshots.map(\.id)).count, rows.count)
-            assertRows(snapshots, match: expected)
-            return expected
+            assertRows(snapshots, eventIDs: eventIDs, date: date)
+            return eventIDs
         }
-        assertRows(try reader.load(), match: original)
+        assertRows(try reader.load(), eventIDs: eventIDs, date: date)
         let reopened = try ModelContainer(for: Event.self, configurations: config)
         let after = try ModelContext(reopened).fetch(FetchDescriptor<Event>())
-        assertRows(after.map { LegacyEventSnapshot($0) }, match: original)
+        assertRows(after.map { LegacyEventSnapshot($0) }, eventIDs: eventIDs, date: date)
     }
 
-    private func assertRows(_ rows: [LegacyEventSnapshot], match original: [LegacyEventSnapshot]) {
-        XCTAssertEqual(rows.count, original.count)
-        for (row, expected) in zip(rows.sorted { $0.createdAt < $1.createdAt }, original) {
-            XCTAssertEqual(row.eventID, expected.eventID)
-            XCTAssertEqual(row.title, expected.title)
-            XCTAssertEqual(row.emoji, expected.emoji)
-            XCTAssertEqual(row.date, expected.date)
-            XCTAssertEqual(row.location, expected.location)
-            XCTAssertEqual(row.category, expected.category)
-            XCTAssertEqual(row.notes, expected.notes)
-            XCTAssertEqual(row.isArchived, expected.isArchived)
-            XCTAssertEqual(row.createdAt, expected.createdAt)
-        }
+    private func assertRows(
+        _ rows: [LegacyEventSnapshot], eventIDs: [UUID], date: Date,
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let ordered = rows.sorted { $0.createdAt < $1.createdAt }
+        XCTAssertEqual(ordered.map(\.eventID), eventIDs, file: file, line: line)
+        XCTAssertEqual(ordered.map(\.title), ["Picnic", "Other version", "Picnic"], file: file, line: line)
+        XCTAssertEqual(ordered.map(\.emoji), ["🌿", "🥐", "🍏"], file: file, line: line)
+        XCTAssertEqual(ordered.map(\.date), [date, date, date], file: file, line: line)
+        XCTAssertEqual(ordered.map(\.location), ["Park", nil, nil], file: file, line: line)
+        XCTAssertEqual(ordered.map(\.category), ["Food", nil, nil], file: file, line: line)
+        XCTAssertEqual(ordered.map(\.notes), ["Tea", nil, nil], file: file, line: line)
+        XCTAssertEqual(ordered.map(\.isArchived), [false, true, false], file: file, line: line)
+        XCTAssertEqual(ordered.map(\.createdAt), [date, date + 1, date + 2], file: file, line: line)
     }
 
     func testPrimaryEditsAndDeletionsSurviveLegacyReview() async throws {

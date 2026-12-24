@@ -26,9 +26,13 @@ struct HomeView: View {
     
     private let legacy: LegacyEventRecovery?
 
-    init(modelContext: ModelContext, legacy: LegacyEventRecovery? = nil) {
+    init(
+        modelContext: ModelContext,
+        legacy: LegacyEventRecovery? = nil,
+        fetchList: @escaping (ModelContext, FetchDescriptor<Event>) throws -> [Event] = { try $0.fetch($1) }
+    ) {
         self.legacy = legacy
-        _viewModel = StateObject(wrappedValue: EventListViewModel(modelContext: modelContext))
+        _viewModel = StateObject(wrappedValue: EventListViewModel(modelContext: modelContext, fetchList: fetchList))
     }
     
     var body: some View {

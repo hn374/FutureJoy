@@ -75,11 +75,19 @@ final class EventStorageRecoveryUITests: XCTestCase {
         launch("--fail-primary-open")
         XCTAssertTrue(unavailable.waitForExistence(timeout: 5))
         openPicnic()
-        launch()
+        launch("--fail-past-list-read", "--fail-once")
         XCTAssertTrue(card("Cloud concert").waitForExistence(timeout: 5))
         XCTAssertEqual(cards("Cloud concert").count, 1)
         XCTAssertFalse(card("Fallback picnic").exists)
         app.buttons["Past"].tap()
+        let listError = app.staticTexts["Couldn’t load events"]
+        let emptyPast = app.staticTexts["No past events yet"]
+        XCTAssertTrue(listError.waitForExistence(timeout: 5))
+        XCTAssertFalse(emptyPast.exists)
+        XCTAssertFalse(unavailable.exists)
+        app.buttons["Retry"].tap()
+        XCTAssertTrue(emptyPast.waitForExistence(timeout: 5))
+        XCTAssertFalse(listError.exists)
         XCTAssertFalse(card("Fallback picnic").exists)
         openPicnic()
     }
