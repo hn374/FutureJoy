@@ -41,6 +41,16 @@ final class EventCreationAccessibilityUITests: XCTestCase {
         try verifyDateSelection(.standard)
     }
 
+    func testMonthFirstThenYearSavesSelectedDayAfterRelaunch() throws {
+        try verifyMonthYearSelection(.standard, monthFirst: true)
+    }
+
+    func testYearFirstThenMonthRetainsDraftWhenReopened() throws {
+        try verifyMonthYearSelection(.largest, monthFirst: false)
+    }
+
+    private let english = Locale(identifier: "en_US")
+
     private enum TextSize: String {
         case largest = "UICTContentSizeCategoryAccessibilityXXXL"
         case standard = "UICTContentSizeCategoryL"
@@ -104,7 +114,6 @@ final class EventCreationAccessibilityUITests: XCTestCase {
         if !calendar.isDate(today, equalTo: tomorrow, toGranularity: .month) {
             app.buttons["Next Month"].tap()
         }
-        let english = Locale(identifier: "en_US")
         let dayLabel = tomorrow.formatted(.dateTime.weekday(.wide).month(.wide).day().locale(english))
         let tomorrowButton = app.buttons[dayLabel]
         XCTAssertTrue(tomorrowButton.isHittable, "The calendar must show a selectable future date")
@@ -119,18 +128,103 @@ final class EventCreationAccessibilityUITests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         XCTAssertTrue(tomorrowButton.isSelected, "Reopening the calendar must retain the selected date")
         done.tap()
+        saveAndVerifyDate(tomorrow, title: title, app: app, size: size)
+    }
+
+    private func verifyMonthYearSelection(_ size: TextSize, monthFirst: Bool) throws {
+        continueAfterFailure = false
+        let app = launch(size)
+        defer { app.terminate() }
+        let name = openCreation(app)
+        let title = "Calendar \(UUID().uuidString.prefix(6))"
+        name.tap()
+        name.typeText(title)
+        app.buttons["Hide Keyboard"].tap()
+        let form = app.scrollViews.containing(.button, identifier: "event-creation-date").firstMatch
+        let location = app.textFields["event-creation-location"]
+        reveal(location, in: form)
+        location.tap()
+        location.typeText("Seattle")
+        app.buttons["Hide Keyboard"].tap()
+
+        let date = app.buttons["event-creation-date"]
+        let done = app.buttons["Done"]
+        reveal(date, in: form)
+        date.tap()
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+
+        func finishAndCheckDraft(_ expected: Date) {
+            done.tap()
+            XCTAssertEqual(date.value as? String, expected.formatted(.dateTime.day().month(.wide).year().locale(english)))
+            XCTAssertEqual(name.value as? String, title)
+            XCTAssertEqual(location.value as? String, "Seattle")
+        }
+
+        // Start in January of next year so the lower bound allows every month.
+        let calendar = Calendar(identifier: .gregorian)
+        let today = Date.now
+        let year = calendar.component(.year, from: today)
+        for _ in calendar.component(.month, from: today)...12 {
+            app.buttons["Next Month"].tap()
+        }
+        var target = try XCTUnwrap(calendar.date(from: DateComponents(year: year + 2, month: 6, day: 15)))
+        try selectDate(target, monthFirst: monthFirst, app: app)
+        finishAndCheckDraft(target)
+
+        date.tap()
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        let day = target.formatted(.dateTime.weekday(.wide).month(.wide).day().locale(english))
+        XCTAssertTrue(app.buttons[day].isSelected)
+        if !monthFirst {
+            target = try XCTUnwrap(calendar.date(from: DateComponents(year: year + 3, month: 2, day: 15)))
+            try selectDate(target, monthFirst: false, app: app)
+        }
+        finishAndCheckDraft(target)
+        saveAndVerifyDate(target, title: title, app: app, size: size)
+    }
+
+    private func selectDate(_ target: Date, monthFirst: Bool, app: XCUIApplication) throws {
+        let header = app.buttons["DatePicker.Show"]
+        header.tap()
+        let month = app.pickerWheels.firstMatch
+        let year = app.pickerWheels.element(boundBy: 1)
+        XCTAssertTrue(month.waitForExistence(timeout: 5))
+        let first = monthFirst ? month : year
+        let second = monthFirst ? year : month
+        let initial = try XCTUnwrap(first.value as? String)
+        first.swipeUp(velocity: .slow)
+        XCTAssertTrue(second.isHittable, "Scrolling one wheel must leave the other available")
+        XCTAssertNotEqual(first.value as? String, initial)
+
+        let targetMonth = target.formatted(.dateTime.month(.wide).locale(english))
+        let targetYear = target.formatted(.dateTime.year().locale(english))
+        first.adjust(toPickerWheelValue: monthFirst ? targetMonth : targetYear)
+        second.adjust(toPickerWheelValue: monthFirst ? targetYear : targetMonth)
+        XCTAssertEqual(month.value as? String, targetMonth)
+        XCTAssertEqual(year.value as? String, targetYear)
+        app.buttons["DatePicker.Hide"].tap()
+        XCTAssertTrue(month.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(header.value as? String, target.formatted(.dateTime.month(.wide).year().locale(english)))
+        let day = target.formatted(.dateTime.weekday(.wide).month(.wide).day().locale(english))
+        app.buttons[day].tap()
+        XCTAssertTrue(app.buttons["Done"].isHittable)
+    }
+
+    private func saveAndVerifyDate(_ expected: Date, title: String, app: XCUIApplication, size: TextSize) {
         app.buttons["Create Event"].tap()
+        let matchingTitle = NSPredicate(format: "label CONTAINS %@", title)
+        XCTAssertTrue(app.buttons.containing(matchingTitle).firstMatch.waitForExistence(timeout: 5))
 
         app.terminate()
         let relaunched = launch(size, reset: false)
-        let event = relaunched.buttons.containing(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        let event = relaunched.buttons.containing(matchingTitle).firstMatch
         XCTAssertTrue(event.waitForExistence(timeout: 10), "The new event must survive relaunch")
         event.tap()
 
         let detailDate = DateFormatter()
         detailDate.locale = english
         detailDate.dateFormat = "EEEE, MMMM d, yyyy"
-        XCTAssertTrue(relaunched.staticTexts[detailDate.string(from: tomorrow)].waitForExistence(timeout: 5))
+        XCTAssertTrue(relaunched.staticTexts[detailDate.string(from: expected)].waitForExistence(timeout: 5))
     }
 
     private func reveal(_ element: XCUIElement, in scrollView: XCUIElement) {
