@@ -46,7 +46,6 @@ final class NormalEventStorage {
         guard case .loading = state else { return }
         do {
             let primary = try container ?? open(configuration)
-            // Keep the original writer mounted when only the read needs retrying.
             container = primary
             try initialRead(ModelContext(primary))
             state = .ready(primary)

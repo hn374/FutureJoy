@@ -75,7 +75,6 @@ final class LegacyEventRecoveryTests: EventListTestCase {
             }
             try source.mainContext.save()
             let expected = rows.map { LegacyEventSnapshot($0) }
-            // Keep the writing connection alive while reading its committed WAL.
             let wal = URL(fileURLWithPath: config.url.path + "-wal")
             XCTAssertGreaterThan(try Data(contentsOf: wal).count, 32)
             let snapshots = try reader.load()

@@ -2,7 +2,6 @@ import Foundation
 import SwiftData
 
 struct LegacyEventSnapshot: Identifiable {
-    // A historical UUID can occur on several rows.
     let id: PersistentIdentifier
     let eventID: UUID
     let title: String

@@ -194,7 +194,6 @@ final class EventCreationEmojiUITests: XCTestCase {
         if !current.isEmpty && current != placeholder {
             field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count))
         }
-        // Filter one accessibility query instead of fetching each property during polling.
         let emptyValue = NSPredicate(format: "value == nil OR value == '' OR value == %@", placeholder ?? "")
         let emptyField = app.textFields.matching(identifier: "Emoji").matching(emptyValue).firstMatch
         XCTAssertTrue(emptyField.waitForExistence(timeout: 10), "Deleting the emoji should clear the field")

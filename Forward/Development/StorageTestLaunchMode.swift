@@ -27,7 +27,6 @@ enum StorageTestLaunchMode {
             run = arguments[index + 1]
         }
         if run == nil && options.isEmpty {
-            // Hosted unit tests start Forward before any test method can supply its own paths.
             guard !arguments.contains("--sample-data"), environment["XCTestConfigurationFilePath"] != nil else { return nil }
             run = UUID().uuidString
         }
