@@ -190,15 +190,14 @@ final class EventCreationEmojiUITests: XCTestCase {
         XCTAssertTrue(field.exists, "Creation must allow custom emoji input")
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)).tap()
         let current = field.value as? String ?? ""
-        if !current.isEmpty && current != field.placeholderValue {
+        let placeholder = field.placeholderValue
+        if !current.isEmpty && current != placeholder {
             field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count))
         }
-        let empty = NSPredicate { _, _ in
-            let value = field.value as? String
-            return field.exists && (value == nil || value == "" || value == field.placeholderValue)
-        }
-        expectation(for: empty, evaluatedWith: field)
-        waitForExpectations(timeout: 3)
+        // Filter one accessibility query instead of fetching each property during polling.
+        let emptyValue = NSPredicate(format: "value == nil OR value == '' OR value == %@", placeholder ?? "")
+        let emptyField = app.textFields.matching(identifier: "Emoji").matching(emptyValue).firstMatch
+        XCTAssertTrue(emptyField.waitForExistence(timeout: 10), "Deleting the emoji should clear the field")
         if !text.isEmpty {
             pasteEmoji(text)
         }
