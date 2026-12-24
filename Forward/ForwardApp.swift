@@ -10,38 +10,16 @@ import SwiftData
 
 @main
 struct ForwardApp: App {
-    private static let normalModelContainer: ModelContainer = {
-        let schema = Schema([
-            Event.self,
-        ])
-        
-        // Try CloudKit first, fallback to local storage if not configured
-        let containerIdentifier = "iCloud.Hoang.Forward"
-        let cloudKitConfig = ModelConfiguration(
-            schema: schema,
-            cloudKitDatabase: .private(containerIdentifier)
+    private static let normalStorage = NormalEventStorage(configuration: NormalEventStorage.primaryConfiguration)
+
+    #if DEBUG && targetEnvironment(simulator)
+    private static let testStorage = Result {
+        try StorageTestLaunchMode.resolve(
+            arguments: ProcessInfo.processInfo.arguments,
+            environment: ProcessInfo.processInfo.environment
         )
-        
-        // Try CloudKit-enabled configuration
-        do {
-            return try ModelContainer(for: schema, configurations: [cloudKitConfig])
-        } catch {
-            // Fallback to local storage if CloudKit fails
-        }
-        
-        let localStoreURL = URL.documentsDirectory.appending(path: "FutureJoy.store")
-        let localConfig = ModelConfiguration(
-            schema: schema,
-            url: localStoreURL,
-            cloudKitDatabase: .none
-        )
-        
-        do {
-            return try ModelContainer(for: schema, configurations: [localConfig])
-        } catch {
-            fatalError("Could not create ModelContainer: \(error.localizedDescription)")
-        }
-    }()
+    }
+    #endif
 
     var body: some Scene {
         WindowGroup {
@@ -53,22 +31,49 @@ struct ForwardApp: App {
     @ViewBuilder
     private var content: some View {
         #if DEBUG && targetEnvironment(simulator)
-        switch SampleDataLaunchMode.resolve(arguments: ProcessInfo.processInfo.arguments) {
-        case let .enabled(reset, profile):
-            SimulatorSampleRootView(profile: profile, reset: reset)
-        case let .invalid(message):
-            ContentUnavailableView("Invalid testing profile", systemImage: "exclamationmark.triangle", description: Text(message))
-        case .disabled:
-            normalContent
+        switch Self.testStorage {
+        case .failure:
+            ContentUnavailableView("Invalid storage test setup", systemImage: "exclamationmark.triangle")
+        case .success(let storage?):
+            normalContent(storage)
+        case .success(nil):
+            switch SampleDataLaunchMode.resolve(arguments: ProcessInfo.processInfo.arguments) {
+            case let .enabled(reset, profile):
+                SimulatorSampleRootView(profile: profile, reset: reset)
+            case let .invalid(message):
+                ContentUnavailableView("Invalid testing profile", systemImage: "exclamationmark.triangle", description: Text(message))
+            case .disabled:
+                normalContent(Self.normalStorage)
+            }
         }
         #else
-        normalContent
+        normalContent(Self.normalStorage)
         #endif
     }
 
-    private var normalContent: some View {
-        HomeView(modelContext: Self.normalModelContainer.mainContext)
-            .modelContainer(Self.normalModelContainer)
+    @ViewBuilder
+    private func normalContent(_ storage: NormalEventStorage) -> some View {
+        switch storage.state {
+        case .loading:
+            ProgressView().task { storage.start() }
+        case .ready(let primary):
+            HomeView(modelContext: primary.mainContext, legacy: storage.legacy, fetchList: storage.fetchList)
+                .modelContainer(primary)
+        case .unavailable(let failure):
+            ContentUnavailableView {
+                Label("Events temporarily unavailable", systemImage: "externaldrive.badge.exclamationmark")
+            } description: {
+                Text(failure == .open
+                     ? "Forward couldn’t open your event store. Try again to resume editing."
+                     : "Forward couldn’t read your events. Try again to resume editing.")
+            } actions: {
+                VStack(spacing: 12) {
+                    Button("Retry") { storage.retry() }
+                        .buttonStyle(.borderedProminent)
+                    EventStorageRecoveryView(reader: storage.legacy)
+                }
+            }
+            .tint(.indigo)
+        }
     }
 }
-

@@ -101,6 +101,8 @@ final class SimulatorSampleDataUITests: XCTestCase {
 
     func testSwitchingModesAndResetPreserveNormalEvents() {
         let title = "Normal sentinel \(UUID().uuidString.prefix(8))"
+        let runID = UUID().uuidString
+        app.launchEnvironment["FORWARD_STORAGE_TEST_RUN"] = runID
         app.launchArguments = []
         app.launch()
         app.buttons["persistent-add-event"].tap()
@@ -112,6 +114,7 @@ final class SimulatorSampleDataUITests: XCTestCase {
         app.buttons["Create Event"].tap()
         XCTAssertTrue(card(title).waitForExistence(timeout: 5))
 
+        app.launchEnvironment.removeValue(forKey: "FORWARD_STORAGE_TEST_RUN")
         launch(reset: true)
         XCTAssertTrue(card("Coffee and a good book").waitForExistence(timeout: 10))
         XCTAssertFalse(card(title).exists)
@@ -127,6 +130,7 @@ final class SimulatorSampleDataUITests: XCTestCase {
         }
 
         app.terminate()
+        app.launchEnvironment["FORWARD_STORAGE_TEST_RUN"] = runID
         app.launchArguments = ["--reset-sample-data"]
         app.launch()
         XCTAssertTrue(card(title).waitForExistence(timeout: 10))

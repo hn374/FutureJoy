@@ -24,8 +24,15 @@ struct HomeView: View {
     private let duoTitleBottomPadding: CGFloat = 8
     private let homeBackground = Color(red: 0.97, green: 0.97, blue: 0.98)
     
-    init(modelContext: ModelContext) {
-        _viewModel = StateObject(wrappedValue: EventListViewModel(modelContext: modelContext))
+    private let legacy: LegacyEventRecovery?
+
+    init(
+        modelContext: ModelContext,
+        legacy: LegacyEventRecovery? = nil,
+        fetchList: @escaping (ModelContext, FetchDescriptor<Event>) throws -> [Event] = { try $0.fetch($1) }
+    ) {
+        self.legacy = legacy
+        _viewModel = StateObject(wrappedValue: EventListViewModel(modelContext: modelContext, fetchList: fetchList))
     }
     
     var body: some View {
@@ -181,6 +188,10 @@ struct HomeView: View {
                     .id(topAnchorID)
 
                 LazyVStack(spacing: 16) {
+                    if let legacy {
+                        EventStorageRecoveryView(reader: legacy)
+                            .tint(.indigo)
+                    }
                     eventList(usesDuoToolbar: usesDuoToolbar, usesCompactRows: usesCompactRows)
                 }
                 .padding(.top, topInset)
@@ -618,7 +629,14 @@ struct HomeView: View {
     // MARK: - Event List
     private func eventList(usesDuoToolbar: Bool, usesCompactRows: Bool) -> some View {
         Group {
-            if viewModel.events.isEmpty {
+            if viewModel.listReadFailed {
+                VStack {
+                    Text("Couldn’t load events")
+                        .font(.headline)
+                    Button("Retry") { viewModel.fetchEvents() }
+                        .buttonStyle(.bordered)
+                }
+            } else if viewModel.events.isEmpty {
                 if viewModel.filter == .past {
                     emptyPastState
                 } else if usesDuoToolbar {

@@ -115,6 +115,7 @@ final class EventListViewModel: ObservableObject {
     private let fetchList: (ModelContext, FetchDescriptor<Event>) throws -> [Event]
     
     @Published var events: [Event] = []
+    @Published private(set) var listReadFailed = false
     @Published var filter: EventListFilter = .future
     @Published var showingCreateEvent = false
     @Published private(set) var pendingDeletion: PendingEventDeletion?
@@ -173,11 +174,7 @@ final class EventListViewModel: ObservableObject {
             throw error
         }
 
-        do {
-            events = try loadEvents(for: filter)
-        } catch {
-            print("Failed to refresh events after saving: \(error)")
-        }
+        fetchEvents()
     }
 
     private func apply(_ edit: EventEdit, to event: Event) {
@@ -199,9 +196,9 @@ final class EventListViewModel: ObservableObject {
     func fetchEvents(filter overrideFilter: EventListFilter? = nil) {
         do {
             events = try loadEvents(for: overrideFilter ?? filter)
+            listReadFailed = false
         } catch {
-            print("Failed to fetch events: \(error)")
-            events = []
+            listReadFailed = true
         }
     }
 

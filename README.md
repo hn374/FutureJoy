@@ -100,8 +100,8 @@ open Forward.xcodeproj
 4. Choose **Product → Run** (`⌘R`). The home-screen heading is **Forward**.
 
 Simulator builds use the default simulator signing and do not require Apple
-credentials. Keep signing enabled: normal-mode CloudKit initialization needs the
-app's entitlements, including for the app-hosted unit tests.
+credentials. Keep signing enabled so normal-mode CloudKit initialization has
+the app's entitlements.
 
 For a compile-only simulator check from the repository root (no simulator boot):
 
@@ -122,7 +122,7 @@ To run on a physical device, select your own development team under the Forward
 target's **Signing & Capabilities** and configure signing for a bundle identifier
 and iCloud container you control. The repository currently references
 `Hoang.Forward` and `iCloud.Hoang.Forward`; the container in
-`Forward/ForwardApp.swift` and the iCloud entitlement must agree if you change
+`Forward/Utils/NormalEventStorage.swift` and the iCloud entitlement must agree if you change
 it. Physical-device signing and CloudKit sync need separate verification with
 your developer account. Sample mode is available only in Debug simulator builds.
 
@@ -147,7 +147,7 @@ Forward/
   ViewModels/            Event lists, archiving, selection, and mutations
   Views/                 Home, event cards, creation, and detail/edit screens
   Development/           Simulator-only sample profiles and stores
-  Utils/                 Emoji input and a local-to-CloudKit migration utility
+  Utils/                 Event storage, read-only recovery, and input helpers
   Assets.xcassets/       App icons and colors
 ForwardTests/            Unit, persistence, behavior, and opt-in benchmark tests
 ForwardUITests/          UI interaction and launch tests
@@ -161,15 +161,16 @@ implementation.
 
 ## Data storage
 
-Normal startup first tries a SwiftData container backed by the private CloudKit
-database `iCloud.Hoang.Forward`. If that container cannot initialize, it opens a
-local-only store at `Documents/FutureJoy.store` inside the app sandbox. A
-successful container initialization does not by itself verify cross-device sync.
+Forward saves events in the existing SwiftData store backed by the private
+CloudKit database `iCloud.Hoang.Forward`. Offline editing works while the local
+store is available. If Forward cannot open or read it at startup, choose **Retry**
+to resume editing. A successful open alone cannot confirm cross-device sync.
 
-The local fallback and CloudKit-backed store are separate configurations. A
-migration utility exists in `Forward/Utils/DataMigration.swift`, but startup does
-not call it; do not assume local fallback events are automatically imported if
-CloudKit becomes available later.
+If an earlier version saved events in `Documents/FutureJoy.store`, choose
+**View older on-device events** on Home or the startup error screen. These
+events are read-only and stay separate from Home. Use **Retry reading older
+events** if that file is unavailable. [ADR 0001](docs/adr/0001-read-only-event-recovery.md)
+explains why automatic import could duplicate events or bring back deleted ones.
 
 Past events are archived records, not deleted records. Explicit deletion removes
 the selected events after confirmation. Sample mode never imports normal data
@@ -180,7 +181,7 @@ and disables CloudKit; its separate store paths and reset behavior are documente
 
 For every test run, including Xcode's Test action, use a **disposable simulator
 signed out of personal iCloud**. Tests reset sample profiles and create or delete
-events in the normal store; do not use a simulator containing data you want to
+fictional events in isolated stores. Avoid a simulator containing data you want to
 keep. Follow the simulator capacity guidance below before starting a run.
 
 Use the shared **Forward** scheme. In Xcode, open the Test navigator to select
@@ -212,6 +213,19 @@ users or tasks before starting a simulator or test run. The commands here use on
 explicit destination with parallel testing disabled. Do not run competing tests
 on the same simulator or shut down another user's device to make room.
 
+### Testing storage recovery
+
+In a Debug simulator run, enter `--storage-test-run` and a fresh UUID as
+separate launch arguments. Add `--seed-legacy` to create a fictional older
+event on the first launch.
+Use `--empty-legacy` for an empty database or omit both flags for no legacy
+file. Reuse the UUID across launches to retain that run's two local paths.
+Leave sample mode off. Add `--fail-primary-open`, `--fail-primary-read`, or
+`--fail-legacy-read` to exercise startup and recovery errors. Use
+`--fail-past-list-read` to exercise Home’s Retry after switching to Past.
+Add `--fail-once` to let each failed operation succeed on Retry.
+These local simulations do not exercise cloud sync.
+
 ## Continuous integration
 
 **iOS CI / Build and test** runs for pull requests targeting `main`, pushes to
@@ -222,6 +236,7 @@ Xcode 26.1.1, and a fresh iPhone 17 simulator running iOS 26.1. The shared
 The gate runs all `ForwardTests` except the opt-in `EventListBenchmarkTests`.
 The focused UI tests are:
 
+- `EventStorageRecoveryUITests` (all four cases)
 - `EventCreationEmojiUITests/testCreateEventWithCustomEmojiPersistsAndCanBeEdited`
 - `SimulatorSampleDataUITests/testProfilesSwitchPersistAndResetIndependently`
 - `SimulatorSampleDataUITests/testSampleEditsAndDeletionPersistUntilExplicitReset`
@@ -369,8 +384,8 @@ have no profile controls. Stores live inside the simulator app's sandbox at:
 - Others: `Application Support/SimulatorSampleData/Fixtures-<profile>-v1.store`
 
 Run the sample tests on a disposable simulator signed out of personal iCloud.
-Unit tests are app-hosted, so the host can initialize normal persistence before
-the tests run. Replace `<SIMULATOR_ID>` below with that simulator's identifier:
+The Debug simulator unit-test host uses an isolated local store.
+Replace `<SIMULATOR_ID>` below with that simulator's identifier:
 
 ```sh
 xcodebuild test -project Forward.xcodeproj -scheme Forward \
@@ -381,9 +396,6 @@ xcodebuild test -project Forward.xcodeproj -scheme Forward \
   -only-testing:ForwardTests/SimulatorSampleStoreTests \
   -only-testing:ForwardUITests/SimulatorSampleDataUITests
 ```
-
-Keep the simulator's default code signing enabled for normal-mode host startup;
-CloudKit requires the app's entitlements even without a signed-in iCloud account.
 
 ## Contributing and reporting issues
 

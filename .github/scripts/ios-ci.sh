@@ -9,6 +9,10 @@ mkdir -p "$RUNNER_TEMP"
 test_filters=(
   -only-testing:ForwardTests
   -skip-testing:ForwardTests/EventListBenchmarkTests
+  -only-testing:ForwardUITests/EventStorageRecoveryUITests/testPrimaryFailureAllowsReadOnlyBrowsingAndRetry
+  -only-testing:ForwardUITests/EventStorageRecoveryUITests/testHealthyPrimaryThenFailureThenRelaunch
+  -only-testing:ForwardUITests/EventStorageRecoveryUITests/testIndependentReadFailuresAndRetries
+  -only-testing:ForwardUITests/EventStorageRecoveryUITests/testEmptyAndAbsentLegacyStores
   -only-testing:ForwardUITests/EventCreationEmojiUITests/testCreateEventWithCustomEmojiPersistsAndCanBeEdited
   -only-testing:ForwardUITests/SimulatorSampleDataUITests/testProfilesSwitchPersistAndResetIndependently
   -only-testing:ForwardUITests/SimulatorSampleDataUITests/testSampleEditsAndDeletionPersistUntilExplicitReset
@@ -52,6 +56,17 @@ with open(sys.argv[1]) as report:
     passed = set(passed_tests(json.load(report)["testNodes"]))
 # Required functional coverage; update this inventory when renaming/removing a test.
 required_unit_tests = {
+    "ForwardTests/NormalEventStorageTests/testNormalConfigurationAndTestIsolation",
+    "ForwardTests/NormalEventStorageTests/testPrimaryFailureThenRecoveryRetainsPrimaryEvents",
+    "ForwardTests/NormalEventStorageTests/testPrimarySuccessThenFailureNeverOpensWritableFallback",
+    "ForwardTests/NormalEventStorageTests/testInitialReadErrorRetriesSameContainer",
+    "ForwardTests/NormalEventStorageTests/testListReadFailureAfterFilterChangeCanRetry",
+    "ForwardTests/LegacyEventRecoveryTests/testMissingLegacyFileIsNotCreated",
+    "ForwardTests/LegacyEventRecoveryTests/testEmptyStoreIsDistinctFromReadFailure",
+    "ForwardTests/LegacyEventRecoveryTests/testMissingAfterDiscoveryAllowsRetryWhenFileReturns",
+    "ForwardTests/LegacyEventRecoveryTests/testDifferentSchemaRemainsReadableByOriginalOwner",
+    "ForwardTests/LegacyEventRecoveryTests/testRepeatedReadsPreserveEveryVersion",
+    "ForwardTests/LegacyEventRecoveryTests/testPrimaryEditsAndDeletionsSurviveLegacyReview",
     "ForwardTests/EventDraftLifecycleTests/testPreparedLegacyEditMovesListsAndPersists",
     "ForwardTests/EventDraftLifecycleTests/testLifecycleRejectsPreparedEditAfterCalendarDayChanges",
     "ForwardTests/EventListBehaviorTests/testArchivedEditToLaterDateMovesToFutureAndPersists",
