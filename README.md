@@ -237,6 +237,8 @@ The gate runs all `ForwardTests` except the opt-in `EventListBenchmarkTests`.
 The focused UI tests are:
 
 - `EventStorageRecoveryUITests` (all four cases)
+- `EventCreationAccessibilityUITests/testMonthFirstThenYearSavesSelectedDayAfterRelaunch`
+- `EventCreationAccessibilityUITests/testYearFirstThenMonthRetainsDraftWhenReopened`
 - `EventCreationEmojiUITests/testCreateEventWithCustomEmojiPersistsAndCanBeEdited`
 - `SimulatorSampleDataUITests/testProfilesSwitchPersistAndResetIndependently`
 - `SimulatorSampleDataUITests/testSampleEditsAndDeletionPersistUntilExplicitReset`
