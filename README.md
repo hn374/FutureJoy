@@ -265,6 +265,14 @@ Motion → Reduce Motion enabled. On a physical device, also use VoiceOver to
 activate the title (VoiceOver is unavailable in Simulator).
 Confirm the first event is fully visible, selection survives, and switching
 tabs still resets to the destination's top.
+
+Switching Future or Past fades in the destination list from the top. With
+the Busy sample profile, switch in both directions while scrolled and tap
+the tabs in quick succession. Check that only the last selected list is
+visible. Repeat with Empty and Archive-heavy, and confirm that enabling
+Reduce Motion makes the switch immediate. On a physical device, activate
+each tab with VoiceOver and check that focus stays on the activated tab.
+
 On unfolded iPhone Duo in portrait, check that the Forward title sits in the
 upper-left of the purple header, clear of the status indicators, at standard and
 largest Dynamic Type. Tap the title after scrolling and verify that Future and

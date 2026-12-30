@@ -89,6 +89,31 @@ final class ListSwitchingUITests: XCTestCase {
         scrollOffscreen([firstFuture])
     }
 
+    func testRepeatedSwitchesKeepSelectedTabAndOrderedEventsInSync() {
+        launch(profile: "busy")
+        assertFullyVisible(card("Busy event 101"))
+        let future = app.buttons["Future"]
+        let past = app.buttons["Past"]
+
+        past.tap()
+        future.tap()
+        past.tap()
+        assertFullyVisible(card("Busy event 100"))
+        XCTAssertTrue(past.isSelected)
+        XCTAssertFalse(future.isSelected)
+        XCTAssertLessThan(card("Busy event 100").frame.minY, card("Busy event 99").frame.minY)
+        XCTAssertFalse(card("Busy event 101").exists)
+
+        future.tap()
+        past.tap()
+        future.tap()
+        assertFullyVisible(card("Busy event 101"))
+        XCTAssertTrue(future.isSelected)
+        XCTAssertFalse(past.isSelected)
+        XCTAssertLessThan(card("Busy event 101").frame.minY, card("Busy event 102").frame.minY)
+        XCTAssertFalse(card("Busy event 100").exists)
+    }
+
     func testScrolledPastSwitchesToShortFutureAtTop() {
         launch(profile: "archive-heavy", largeText: true)
         let firstFuture = card("Next adventure")
