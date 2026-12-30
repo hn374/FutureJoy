@@ -108,16 +108,24 @@ struct HomeView: View {
                     headerView(scrollProxy: scrollProxy, usesDuoHomeToolbar: usesDuoToolbar,
                                compactHeader: compactHeader, topInset: topInset, raisesTitle: raisesTitle)
                         .safeAreaPadding(rightEdge, landscapeInset)
-                    eventScrollView(usesDuoToolbar: usesDuoToolbar, usesCompactRows: usesCompactRows,
-                                    topInset: compactHeader ? 6 : 16)
-                        .contentMargins(rightEdge, scrollGutter, for: .scrollContent)
-                        .contentMargins(rightEdge, scrollGutter, for: .scrollIndicators)
-                        .id(viewModel.filter)
-                        .overlay(alignment: .bottom) {
-                            toastOverlay
-                                .padding(rightEdge, scrollGutter)
-                        }
-                        .padding(rightEdge, rightReservation - scrollGutter)
+                    ZStack {
+                        eventScrollView(usesDuoToolbar: usesDuoToolbar, usesCompactRows: usesCompactRows,
+                                        topInset: compactHeader ? 6 : 16)
+                            .contentMargins(rightEdge, scrollGutter, for: .scrollContent)
+                            .contentMargins(rightEdge, scrollGutter, for: .scrollIndicators)
+                            .id(viewModel.filter)
+                    }
+                    .keyframeAnimator(initialValue: 1.0, trigger: viewModel.filter) { [reduceMotion] list, opacity in
+                        list.opacity(reduceMotion ? 1 : opacity)
+                    } keyframes: { _ in
+                        MoveKeyframe(0.65)
+                        CubicKeyframe(1.0, duration: 0.20)
+                    }
+                    .overlay(alignment: .bottom) {
+                        toastOverlay
+                            .padding(rightEdge, scrollGutter)
+                    }
+                    .padding(rightEdge, rightReservation - scrollGutter)
                 }
                 .safeAreaPadding(rightEdge, foldedInset)
 
