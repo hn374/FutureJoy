@@ -108,7 +108,6 @@ struct HomeView: View {
                     headerView(scrollProxy: scrollProxy, usesDuoHomeToolbar: usesDuoToolbar,
                                compactHeader: compactHeader, topInset: topInset, raisesTitle: raisesTitle)
                         .safeAreaPadding(rightEdge, landscapeInset)
-                    // Keep the animator mounted when the scroll view is replaced at the destination's top.
                     ZStack {
                         eventScrollView(usesDuoToolbar: usesDuoToolbar, usesCompactRows: usesCompactRows,
                                         topInset: compactHeader ? 6 : 16)
