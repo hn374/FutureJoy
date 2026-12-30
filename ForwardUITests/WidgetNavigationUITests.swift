@@ -25,7 +25,15 @@ final class WidgetNavigationUITests: XCTestCase {
 
         XCUIDevice.shared.system.open(URL(string: "forward-widget://home")!)
         XCTAssertEqual(name.value as? String, "Unfinished plan")
-        XCTAssertTrue(app.buttons["Create Event"].exists)
+        let hideKeyboard = app.buttons["Hide Keyboard"]
+        if hideKeyboard.exists { hideKeyboard.tap() }
+        let create = app.buttons["Create Event"]
+        XCTAssertTrue(create.waitForExistence(timeout: 5))
+        create.tap()
+        let saved = app.buttons.matching(NSPredicate(
+            format: "label CONTAINS %@ AND NOT label BEGINSWITH 'Delete '", "Unfinished plan"
+        )).firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 5))
     }
 
     func testWarmHomeLinkWaitsForDetailEditingToEnd() {
