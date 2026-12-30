@@ -160,6 +160,27 @@ through SwiftData's `ModelContext`. `Forward/tech_design.md` is an older design
 note; some of its feature, setup, and testing descriptions predate the current
 implementation.
 
+## Home Screen widgets
+
+Touch and hold the iOS Home Screen, choose **Edit → Add Widget**, then look for
+**Forward**. The small **Next Event** widget opens the nearest event. The medium
+**Upcoming List** widget shows up to three events and opens the one you tap.
+Both show the event date and a calendar-day countdown. An event on the current
+day shows **Today** until local midnight. When the list is empty, tap the widget
+to open the event creation sheet.
+
+Open Forward once to load widget data. Forward republishes after event changes
+and when it refreshes its primary store. WidgetKit schedules Home Screen
+refreshes. Simulator sample and storage-test modes leave the normal widget
+data alone, so use a dedicated simulator and launch Forward normally to test
+the full widget flow.
+
+On a physical device, signing must include the same App Group
+(`group.Hoang.Forward.widgets`) for the Forward app and the
+`Hoang.Forward.Widgets` extension. The group holds only a local snapshot of
+event IDs, titles, emojis, and dates. Forward continues to use its original
+SwiftData store and private CloudKit configuration.
+
 ## Data storage
 
 Forward saves events in the existing SwiftData store backed by the private

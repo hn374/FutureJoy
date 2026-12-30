@@ -6,6 +6,17 @@
 	<string>Forward</string>
 	<key>CFBundleIconName</key>
 	<string>AppIcon</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>Hoang.Forward.widget</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>forward-widget</string>
+			</array>
+		</dict>
+	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>UIBackgroundModes</key>

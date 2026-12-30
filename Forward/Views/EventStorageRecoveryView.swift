@@ -2,6 +2,7 @@ import SwiftUI
 
 struct EventStorageRecoveryView: View {
     let reader: LegacyEventRecovery
+    var onPresentationChanged: (Bool) -> Void = { _ in }
     @State private var availability: Result<Bool, Error>?
     @State private var showingBrowser = false
 
@@ -17,12 +18,16 @@ struct EventStorageRecoveryView: View {
         case .success(true):
             Button {
                 showingBrowser = true
+                onPresentationChanged(true)
             } label: {
                 Label("View older on-device events", systemImage: "archivebox")
                     .font(.subheadline.weight(.semibold))
                     .frame(minHeight: 44)
             }
-            .sheet(isPresented: $showingBrowser, onDismiss: discover) {
+            .sheet(isPresented: $showingBrowser, onDismiss: {
+                discover()
+                onPresentationChanged(false)
+            }) {
                 LegacyEventBrowser(reader: reader)
             }
         case .success(false):

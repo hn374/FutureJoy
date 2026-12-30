@@ -10,7 +10,21 @@ import SwiftData
 
 @main
 struct ForwardApp: App {
-    private static let normalStorage = NormalEventStorage(configuration: NormalEventStorage.primaryConfiguration)
+    var body: some Scene {
+        WindowGroup {
+            ForwardRootView()
+                .preferredColorScheme(.light)
+        }
+    }
+}
+
+private struct ForwardRootView: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var pendingWidgetRoute: WidgetRoute?
+    private static let normalStorage = NormalEventStorage(
+        configuration: NormalEventStorage.primaryConfiguration,
+        widgetStore: .appGroup
+    )
 
     #if DEBUG && targetEnvironment(simulator)
     private static let testStorage = Result {
@@ -21,10 +35,11 @@ struct ForwardApp: App {
     }
     #endif
 
-    var body: some Scene {
-        WindowGroup {
-            content
-                .preferredColorScheme(.light)
+    var body: some View {
+        content.onOpenURL { url in
+            if let route = WidgetRoute(url: url) {
+                pendingWidgetRoute = route
+            }
         }
     }
 
@@ -57,8 +72,16 @@ struct ForwardApp: App {
         case .loading:
             ProgressView().task { storage.start() }
         case .ready(let primary):
-            HomeView(modelContext: primary.mainContext, legacy: storage.legacy, fetchList: storage.fetchList)
-                .modelContainer(primary)
+            HomeView(
+                modelContext: primary.mainContext,
+                legacy: storage.legacy,
+                pendingWidgetRoute: $pendingWidgetRoute,
+                fetchList: storage.fetchList
+            )
+            .modelContainer(primary)
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { storage.refreshWidget() }
+            }
         case .unavailable(let failure):
             ContentUnavailableView {
                 Label("Events temporarily unavailable", systemImage: "externaldrive.badge.exclamationmark")

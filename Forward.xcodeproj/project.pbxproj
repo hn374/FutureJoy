@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		F01000000000000000000001 /* ForwardWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = F01000000000000000000004 /* ForwardWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		B71511032EE3C07900D111CA /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -21,7 +25,28 @@
 			remoteGlobalIDString = B71510F02EE3C07900D111CA;
 			remoteInfo = Forward;
 		};
+		F01000000000000000000002 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B71510E92EE3C07900D111CA /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F01000000000000000000008;
+			remoteInfo = ForwardWidgets;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		F01000000000000000000003 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				F01000000000000000000001 /* ForwardWidgets.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		B71510F12EE3C07900D111CA /* Forward.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Forward.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -29,6 +54,7 @@
 		B715110C2EE3C07900D111CA /* ForwardUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ForwardUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B715115A2EE915A000D111CA /* Forward Dev.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Forward Dev.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		B715115B2EE915A000D111CA /* Forward copy-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Forward copy-Info.plist"; path = "/Users/hoangnguyen/Desktop/Programming/Forward/Forward/Forward copy-Info.plist"; sourceTree = "<absolute>"; };
+		F01000000000000000000004 /* ForwardWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ForwardWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -50,6 +76,8 @@
 				Info.plist,
 				Models/Event.swift,
 				tech_design.md,
+				Utils/NormalEventStorage.swift,
+				WidgetEventPublisher.swift,
 				ViewModels/EventListViewModel.swift,
 				Views/CreateEventView.swift,
 				Views/EventDetailView.swift,
@@ -57,6 +85,13 @@
 				Views/HomeView.swift,
 			);
 			target = B71511532EE915A000D111CA /* Forward Dev */;
+		};
+		F01000000000000000000005 /* Exceptions for "ForwardWidgets" folder in "ForwardWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = F01000000000000000000008 /* ForwardWidgets */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -78,6 +113,19 @@
 		B715110F2EE3C07900D111CA /* ForwardUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = ForwardUITests;
+			sourceTree = "<group>";
+		};
+		F01000000000000000000006 /* ForwardWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				F01000000000000000000005 /* Exceptions for "ForwardWidgets" folder in "ForwardWidgets" target */,
+			);
+			path = ForwardWidgets;
+			sourceTree = "<group>";
+		};
+		F01000000000000000000007 /* ForwardWidgetShared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ForwardWidgetShared;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -111,6 +159,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F01000000000000000000009 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -121,6 +176,8 @@
 				B71511052EE3C07900D111CA /* ForwardTests */,
 				B715110F2EE3C07900D111CA /* ForwardUITests */,
 				B715115B2EE915A000D111CA /* Forward copy-Info.plist */,
+				F01000000000000000000006 /* ForwardWidgets */,
+				F01000000000000000000007 /* ForwardWidgetShared */,
 				B71510F22EE3C07900D111CA /* Products */,
 			);
 			sourceTree = "<group>";
@@ -128,6 +185,7 @@
 		B71510F22EE3C07900D111CA /* Products */ = {
 			isa = PBXGroup;
 			children = (
+				F01000000000000000000004 /* ForwardWidgets.appex */,
 				B71510F12EE3C07900D111CA /* Forward.app */,
 				B71511022EE3C07900D111CA /* ForwardTests.xctest */,
 				B715110C2EE3C07900D111CA /* ForwardUITests.xctest */,
@@ -146,13 +204,16 @@
 				B71510ED2EE3C07900D111CA /* Sources */,
 				B71510EE2EE3C07900D111CA /* Frameworks */,
 				B71510EF2EE3C07900D111CA /* Resources */,
+				F01000000000000000000003 /* Embed App Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				F0100000000000000000000A /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				B71510F32EE3C07900D111CA /* Forward */,
+				F01000000000000000000007 /* ForwardWidgetShared */,
 			);
 			name = Forward;
 			packageProductDependencies = (
@@ -229,6 +290,27 @@
 			productReference = B715115A2EE915A000D111CA /* Forward Dev.app */;
 			productType = "com.apple.product-type.application";
 		};
+		F01000000000000000000008 /* ForwardWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F0100000000000000000000E /* Build configuration list for PBXNativeTarget "ForwardWidgets" */;
+			buildPhases = (
+				F0100000000000000000000B /* Sources */,
+				F01000000000000000000009 /* Frameworks */,
+				F0100000000000000000000C /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				F01000000000000000000006 /* ForwardWidgets */,
+				F01000000000000000000007 /* ForwardWidgetShared */,
+			);
+			name = ForwardWidgets;
+			productName = ForwardWidgets;
+			productReference = F01000000000000000000004 /* ForwardWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -269,6 +351,7 @@
 				B71510F02EE3C07900D111CA /* Forward */,
 				B71511012EE3C07900D111CA /* ForwardTests */,
 				B715110B2EE3C07900D111CA /* ForwardUITests */,
+				F01000000000000000000008 /* ForwardWidgets */,
 				B71511532EE915A000D111CA /* Forward Dev */,
 			);
 		};
@@ -297,6 +380,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		B71511562EE915A000D111CA /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F0100000000000000000000C /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -334,6 +424,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F0100000000000000000000B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -347,6 +444,11 @@
 			target = B71510F02EE3C07900D111CA /* Forward */;
 			targetProxy = B715110D2EE3C07900D111CA /* PBXContainerItemProxy */;
 		};
+		F0100000000000000000000A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F01000000000000000000008 /* ForwardWidgets */;
+			targetProxy = F01000000000000000000002 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
@@ -355,7 +457,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_ENTITLEMENTS = Forward/Forward.entitlements;
+				CODE_SIGN_ENTITLEMENTS = Forward/ForwardWithWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 84VP9GYA85;
@@ -389,7 +491,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_ENTITLEMENTS = Forward/Forward.entitlements;
+				CODE_SIGN_ENTITLEMENTS = Forward/ForwardWithWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 84VP9GYA85;
@@ -685,6 +787,54 @@
 			};
 			name = Release;
 		};
+		F0100000000000000000000D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = ForwardWidgets/ForwardWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 84VP9GYA85;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ForwardWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = Hoang.Forward.Widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		F0100000000000000000000F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = ForwardWidgets/ForwardWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 84VP9GYA85;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ForwardWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = Hoang.Forward.Widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -729,6 +879,15 @@
 			buildConfigurations = (
 				B71511582EE915A000D111CA /* Debug */,
 				B71511592EE915A000D111CA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F0100000000000000000000E /* Build configuration list for PBXNativeTarget "ForwardWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F0100000000000000000000D /* Debug */,
+				F0100000000000000000000F /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
