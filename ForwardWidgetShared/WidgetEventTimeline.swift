@@ -27,7 +27,6 @@ nonisolated struct WidgetEventTimeline: Sendable {
             entries.append(entry(at: nextDay, from: events, calendar: calendar))
             lastDate = nextDay
         }
-        // Request the next timeline while the final day's entry is still current.
         let finalDay = calendar.dateInterval(of: .day, for: lastDate)
         let refreshAfter = lastDate.addingTimeInterval(finalDay.map { $0.duration / 2 } ?? 60 * 60)
         return Self(entries: entries, refreshAfter: refreshAfter)
@@ -36,8 +35,6 @@ nonisolated struct WidgetEventTimeline: Sendable {
     private static func entry(at date: Date, from events: [WidgetEvent], calendar: Calendar) -> Entry {
         let start = calendar.startOfDay(for: date)
         let upcoming = events.lazy.drop { $0.date < start }.prefix(3)
-        // Some time zones skip midnight. Use local noon to count calendar days
-        // even when consecutive dates start at different wall-clock hours.
         let noon = localNoon(on: start, calendar: calendar)
         let countdowns = upcoming.map { event in
             let eventNoon = localNoon(on: event.date, calendar: calendar)

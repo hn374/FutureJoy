@@ -39,7 +39,6 @@ final class WidgetEventPublisher {
             .store(in: &observations)
     }
 
-    // Avoid the isolated teardown crash on iOS 26.1 (swiftlang/swift#88036).
     deinit {}
 
     func publish(forceReload: Bool = false) {
@@ -60,7 +59,6 @@ final class WidgetEventPublisher {
             if forceReload { reload() }
             return
         }
-        // Forward's save has already succeeded. Widget I/O must not change that result.
         do {
             try writeSnapshot(snapshot)
             reload()

@@ -33,7 +33,6 @@ nonisolated enum WidgetRoute: Equatable, Sendable {
             parts.host = "event"
             parts.path = "/\(id.uuidString)"
         }
-        // All components are fixed strings or a UUID.
         return parts.url!
     }
 }
