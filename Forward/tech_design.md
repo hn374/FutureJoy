@@ -68,7 +68,7 @@ EventListViewModel.swift (@MainActor, ObservableObject)
 - Persistence: owns `ModelContext`
 - Fetch: Future sorts ascending by date and Past sorts descending by date
 - Archive: `archivePastEvents()` marks overdue events archived, then refetches the active list
-- Edit: `saveEdit(_:for:)` rejects dates before today, saves the event and any newly overdue archive flags together, and refetches the active list. A failed write restores the fields changed by the operation. A failed read after the write leaves the edit saved and lets Home retry the list refresh.
+- Edit: `saveEdit(_:for:)` determines archive status from the saved date relative to the start of the current local calendar day. It saves the event and any newly overdue archive flags together, then refetches the active list. A failed write restores the fields changed by the operation. A failed read after the write leaves the edit saved and lets Home retry the list refresh.
 - Add: `addEvent(...)` creates and saves new Event (emoji required)
 - Delete: confirmation freezes the target IDs and alert wording. `deleteConfirmedEvent(_:)` resolves those IDs from storage.
 
@@ -86,7 +86,7 @@ EventListViewModel.swift (@MainActor, ObservableObject)
   - Days countdown badge with gradient
 - CreateEventView.swift
   - Emoji picker grid (popular emojis), required
-  - Title (required), DatePicker (future dates only), optional category/notes
+  - Title (required), DatePicker (today or later), optional category/notes
   - Validation disables Save until required fields valid
   - Saves via ViewModel, dismisses sheet
 

@@ -28,7 +28,7 @@ struct EventDraft {
     var notes: String
 
     func prepare(for mode: EventDraftMode, now: Date, calendar: Calendar) throws -> PreparedEventFields {
-        guard EventCalendarDay.isOnOrAfterToday(date, now: now, calendar: calendar) else {
+        if case .creation = mode, !EventCalendarDay.isOnOrAfterToday(date, now: now, calendar: calendar) {
             throw EventDraftValidationError.pastDate
         }
 

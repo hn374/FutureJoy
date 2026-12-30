@@ -341,7 +341,6 @@ struct EventDetailView: View {
                 DatePicker(
                     "",
                     selection: $editedDate,
-                    in: minimumDate...,
                     displayedComponents: [.date]
                 )
                 .labelsHidden()
@@ -485,10 +484,6 @@ struct EventDetailView: View {
         )
     }
 
-    private var minimumDate: Date {
-        EventCalendarDay.startOfToday(now: Date(), calendar: .current)
-    }
-    
     private func handleEditTapped() {
         if isEditing {
             saveChanges()
@@ -532,17 +527,10 @@ struct EventDetailView: View {
             )
             try saveEdit(edit, event)
             isEditing = false
-        } catch let error as EventDraftValidationError {
-            switch error {
-            case .pastDate:
-                alertMessage = "Event date cannot be in the past."
-            case .emptyTitle:
-                alertMessage = "Event name cannot be empty."
-            case .emptyEmoji:
-                alertMessage = "Please add an emoji."
-            }
-        } catch EventEditError.dateInPast {
-            alertMessage = "Event date cannot be in the past."
+        } catch EventDraftValidationError.emptyTitle {
+            alertMessage = "Event name cannot be empty."
+        } catch EventDraftValidationError.emptyEmoji {
+            alertMessage = "Please add an emoji."
         } catch {
             alertMessage = "Something went wrong while saving. Please try again."
         }

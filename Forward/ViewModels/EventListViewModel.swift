@@ -74,10 +74,6 @@ struct EventEdit {
     let notes: String?
 }
 
-enum EventEditError: Error {
-    case dateInPast
-}
-
 // Immutable wording and IDs for the operation the user is being asked to confirm.
 enum PendingEventDeletion: Equatable {
     case single(id: UUID, title: String)
@@ -143,7 +139,6 @@ final class EventListViewModel: ObservableObject {
     
     func saveEdit(_ edit: EventEdit, for event: Event) throws {
         let today = EventCalendarDay.startOfToday(now: now(), calendar: calendar())
-        guard edit.date >= today else { throw EventEditError.dateInPast }
 
         let overdue = try overdueEvents(before: today)
             .filter { $0 !== event }
@@ -158,7 +153,7 @@ final class EventListViewModel: ObservableObject {
         let wasArchived = event.isArchived
 
         apply(edit, to: event)
-        event.isArchived = false
+        event.isArchived = edit.date < today
         for row in overdue {
             row.event.isArchived = true
         }

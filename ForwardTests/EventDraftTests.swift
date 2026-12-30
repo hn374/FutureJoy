@@ -91,21 +91,27 @@ final class EventDraftTests: XCTestCase {
         draft.date = date(day: 13, hour: 23)
         draft.title = " "
         draft.emoji = " "
-        assertFailure(.pastDate, draft: draft, mode: mode)
-        draft.date = date(day: 14, hour: 0)
+        assertFailure(.pastDate, draft: draft, mode: .creation)
         assertFailure(.emptyTitle, draft: draft, mode: mode)
         draft.title = "Concert"
         assertFailure(.emptyEmoji, draft: draft, mode: mode)
     }
 
-    func testSavePreparationRechecksCurrentDay() throws {
-        for mode in modes {
-            let draft = makeDraft()
-            XCTAssertNoThrow(try draft.prepare(for: mode, now: date(day: 14, hour: 23), calendar: calendar))
-            XCTAssertThrowsError(try draft.prepare(for: mode, now: date(day: 15, hour: 0), calendar: calendar)) { error in
-                XCTAssertEqual(error as? EventDraftValidationError, .pastDate)
-            }
+    func testCreationPreparationRechecksCurrentDay() throws {
+        let draft = makeDraft()
+        XCTAssertNoThrow(try draft.prepare(for: .creation, now: date(day: 14, hour: 23), calendar: calendar))
+        XCTAssertThrowsError(try draft.prepare(for: .creation, now: date(day: 15, hour: 0), calendar: calendar)) { error in
+            XCTAssertEqual(error as? EventDraftValidationError, .pastDate)
         }
+    }
+
+    func testEditingPreparesExactHistoricalDate() throws {
+        var draft = makeDraft()
+        draft.date = date(day: 13, hour: 23)
+        let fields = try draft.prepare(for: .editing(originalEmoji: "🎸", emojiWasEdited: false), now: now, calendar: calendar)
+
+        XCTAssertEqual(fields.date, draft.date)
+        assertFailure(.pastDate, draft: draft, mode: .creation)
     }
 
     private var modes: [EventDraftMode] {
