@@ -13,6 +13,7 @@ struct EventDetailView: View {
     let event: Event
     @Environment(\.dismiss) private var dismiss
     private let saveEdit: (EventEdit, Event) throws -> Void
+    private let onEditingChanged: (Bool) -> Void
     
     @State private var now = Date()
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -26,9 +27,14 @@ struct EventDetailView: View {
     @State private var editedNotes: String
     @State private var alertMessage: String?
     
-    init(event: Event, saveEdit: @escaping (EventEdit, Event) throws -> Void) {
+    init(
+        event: Event,
+        saveEdit: @escaping (EventEdit, Event) throws -> Void,
+        onEditingChanged: @escaping (Bool) -> Void = { _ in }
+    ) {
         self.event = event
         self.saveEdit = saveEdit
+        self.onEditingChanged = onEditingChanged
         _editedTitle = State(initialValue: event.title)
         _editedEmoji = State(initialValue: event.emoji)
         _editedDate = State(initialValue: event.date)
@@ -79,6 +85,7 @@ struct EventDetailView: View {
         .onReceive(timer) { newDate in
             now = newDate
         }
+        .onChange(of: isEditing) { _, active in onEditingChanged(active) }
         .navigationBarBackButtonHidden(true)
         .toolbarColorScheme(.light, for: .navigationBar)
         .toolbarBackground(navBarColor, for: .navigationBar)

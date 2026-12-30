@@ -14,6 +14,10 @@ struct HomeView: View {
     @Environment(\.self) private var environment
     @StateObject private var viewModel: EventListViewModel
     @State private var duoTitleSize: CGSize = .zero
+    @State private var navigationPath: [Event] = []
+    @State private var isEditingEvent = false
+    @State private var isShowingRecovery = false
+    @Binding private var pendingWidgetRoute: WidgetRoute?
     private let topAnchorID = "topAnchor"
     @ScaledMetric(relativeTo: .title3) private var duoSymbolSize: CGFloat = 20
     private let duoActionSize: CGFloat = 48
@@ -29,14 +33,16 @@ struct HomeView: View {
     init(
         modelContext: ModelContext,
         legacy: LegacyEventRecovery? = nil,
+        pendingWidgetRoute: Binding<WidgetRoute?> = .constant(nil),
         fetchList: @escaping (ModelContext, FetchDescriptor<Event>) throws -> [Event] = { try $0.fetch($1) }
     ) {
         self.legacy = legacy
+        _pendingWidgetRoute = pendingWidgetRoute
         _viewModel = StateObject(wrappedValue: EventListViewModel(modelContext: modelContext, fetchList: fetchList))
     }
     
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $navigationPath) {
             ScrollViewReader { proxy in
                 GeometryReader { geometry in
                     homeContent(scrollProxy: proxy, safeGeometry: geometry)
@@ -70,10 +76,46 @@ struct HomeView: View {
                 viewModel.archivePastEvents()
             }
             .navigationDestination(for: Event.self) { event in
-                EventDetailView(event: event, saveEdit: viewModel.saveEdit)
+                EventDetailView(event: event, saveEdit: viewModel.saveEdit) { isEditingEvent = $0 }
             }
             .toolbar(.hidden, for: .navigationBar)
         }
+        .onChange(of: pendingWidgetRoute, initial: true) { openPendingWidgetRoute() }
+        .onChange(of: canOpenWidgetRoute) { openPendingWidgetRoute() }
+        .onChange(of: navigationPath.isEmpty) { _, isHome in
+            if isHome { isEditingEvent = false }
+        }
+    }
+
+    private var canOpenWidgetRoute: Bool {
+        !viewModel.showingCreateEvent && viewModel.pendingDeletion == nil && !viewModel.isSelectionMode
+            && !isEditingEvent && !isShowingRecovery
+    }
+
+    private func openPendingWidgetRoute() {
+        guard canOpenWidgetRoute, let route = pendingWidgetRoute else { return }
+        pendingWidgetRoute = nil
+        switch route {
+        case .home:
+            navigationPath = []
+        case .add:
+            navigationPath = []
+            viewModel.showingCreateEvent = true
+        case .event(let id):
+            if let event = Self.widgetEvent(id: id, in: modelContext) {
+                navigationPath = [event]
+            } else {
+                navigationPath = []
+            }
+        }
+    }
+
+    static func widgetEvent(id: UUID, in context: ModelContext) -> Event? {
+        var descriptor = FetchDescriptor<Event>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 2
+        descriptor.includePendingChanges = false
+        guard let matches = try? context.fetch(descriptor), matches.count == 1 else { return nil }
+        return matches.first
     }
 
     private func homeContent(scrollProxy: ScrollViewProxy, safeGeometry: GeometryProxy) -> some View {
@@ -197,7 +239,7 @@ struct HomeView: View {
 
                 LazyVStack(spacing: 16) {
                     if let legacy {
-                        EventStorageRecoveryView(reader: legacy)
+                        EventStorageRecoveryView(reader: legacy) { isShowingRecovery = $0 }
                             .tint(.indigo)
                     }
                     eventList(usesDuoToolbar: usesDuoToolbar, usesCompactRows: usesCompactRows)

@@ -6,10 +6,11 @@ import XCTest
 @MainActor
 final class NormalEventStorageTests: EventListTestCase {
     func testNormalConfigurationAndTestIsolation() async throws {
-        let historical = ModelConfiguration(schema: Schema([Event.self]), cloudKitDatabase: .private("iCloud.Hoang.Forward"))
+        let historicalURL = URL.applicationSupportDirectory.appending(path: "default.store")
         let primary = NormalEventStorage.primaryConfiguration
-        XCTAssertEqual(primary.url, historical.url)
-        XCTAssertEqual(primary.cloudKitContainerIdentifier, historical.cloudKitContainerIdentifier)
+        XCTAssertEqual(primary.url, historicalURL)
+        XCTAssertNil(primary.groupAppContainerIdentifier)
+        XCTAssertEqual(primary.cloudKitContainerIdentifier, "iCloud.Hoang.Forward")
         XCTAssertNil(try StorageTestLaunchMode.resolve(arguments: [], environment: [:]))
 
         let id = UUID().uuidString
@@ -26,7 +27,7 @@ final class NormalEventStorageTests: EventListTestCase {
         host.start()
         guard case .ready(let container) = host.state else { return XCTFail("Expected isolated host") }
         let config = try XCTUnwrap(container.configurations.first)
-        XCTAssertNotEqual(config.url, historical.url)
+        XCTAssertNotEqual(config.url, historicalURL)
         XCTAssertNil(config.cloudKitContainerIdentifier)
         XCTAssertFalse(try host.legacy.isPresent())
     }
