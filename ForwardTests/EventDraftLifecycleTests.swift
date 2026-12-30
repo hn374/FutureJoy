@@ -52,7 +52,49 @@ final class EventDraftLifecycleTests: EventListTestCase {
         }
     }
 
-    func testLifecycleRejectsPreparedEditAfterCalendarDayChanges() async throws {
+    func testHistoricalContentEditKeepsExactDateAndPersists() async throws {
+        let configuration = try makeStoreConfiguration()
+        let now = testNow
+        let calendar = testCalendar
+        let historicalDate = calendar.startOfDay(for: now).addingTimeInterval(-1)
+        let editedID = try withStore(configuration) { context in
+            let event = Event(title: "Original", emoji: "🌙", date: historicalDate,
+                              location: "Old location", category: "Friends", notes: "Old notes")
+            event.isArchived = true
+            event.createdAt = historicalDate
+            context.insert(event)
+            try context.save()
+            let model = EventListViewModel(modelContext: context, now: { now }, calendar: { calendar })
+            model.setFilter(.past)
+
+            let fields = try EventDraft(title: " Game night ", emoji: "🎲🌙", date: event.date,
+                                        location: " Library ", notes: " Remember the rules. ")
+                .prepare(for: .editing(originalEmoji: event.emoji, emojiWasEdited: true), now: now, calendar: calendar)
+            try model.saveEdit(edit(from: fields), for: event)
+
+            XCTAssertEqual(model.events.map(\.id), [event.id])
+            model.setFilter(.future)
+            XCTAssertTrue(model.events.isEmpty)
+            return event.id
+        }
+
+        try withStore(configuration) { context in
+            let events = try context.fetch(FetchDescriptor<Event>())
+            XCTAssertEqual(events.count, 1)
+            let saved = try XCTUnwrap(events.first)
+            XCTAssertEqual(saved.id, editedID)
+            XCTAssertEqual(saved.title, "Game night")
+            XCTAssertEqual(saved.emoji, "🎲")
+            XCTAssertEqual(saved.date, historicalDate)
+            XCTAssertEqual(saved.location, "Library")
+            XCTAssertEqual(saved.notes, "Remember the rules.")
+            XCTAssertTrue(saved.isArchived)
+            XCTAssertEqual(saved.category, "Friends")
+            XCTAssertEqual(saved.createdAt, historicalDate)
+        }
+    }
+
+    func testPreparedEditUsesCalendarDayAtSaveAcrossDST() async throws {
         var now = testNow
         let calendar = testCalendar
         let today = calendar.startOfDay(for: now)
@@ -68,17 +110,16 @@ final class EventDraftLifecycleTests: EventListTestCase {
             .prepare(for: .editing(originalEmoji: event.emoji, emojiWasEdited: true), now: now, calendar: calendar)
 
         now = tomorrow
-        XCTAssertThrowsError(try model.saveEdit(edit(from: fields), for: event)) { error in
-            XCTAssertEqual(error as? EventEditError, .dateInPast)
-        }
-        XCTAssertFalse(context.hasChanges)
-        XCTAssertEqual(event.title, "Original")
-        XCTAssertEqual(event.emoji, "🌙")
-        XCTAssertEqual(event.date, tomorrow)
+        try model.saveEdit(edit(from: fields), for: event)
+
+        XCTAssertTrue(model.events.isEmpty)
+        model.setFilter(.past)
         XCTAssertEqual(model.events.map(\.id), [event.id])
         let saved = try XCTUnwrap(ModelContext(container).fetch(FetchDescriptor<Event>()).first)
-        XCTAssertEqual(saved.title, "Original")
-        XCTAssertEqual(saved.date, tomorrow)
+        XCTAssertEqual(saved.title, "Prepared")
+        XCTAssertEqual(saved.emoji, "🦦")
+        XCTAssertEqual(saved.date, today)
+        XCTAssertTrue(saved.isArchived)
     }
 
     private var testCalendar: Calendar {

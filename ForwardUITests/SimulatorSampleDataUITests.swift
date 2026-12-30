@@ -4,6 +4,8 @@ import XCTest
 @MainActor
 final class SimulatorSampleDataUITests: XCTestCase {
     private let app = XCUIApplication()
+    private let boardGameTitle = "Board game night"
+    private let boardGameNotes = "A cozy evening of cooperative games and homemade snacks."
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -297,85 +299,189 @@ final class SimulatorSampleDataUITests: XCTestCase {
         try assertArchivedEventReschedules(to: Calendar.current.startOfDay(for: Date()))
     }
 
-    func testSavingArchivedEventWithPastDateKeepsItArchived() {
+    func testArchivedNotesEditKeepsDateAndPersistsInPast() throws {
         launch(reset: true)
-        app.buttons["Past"].tap()
-        card("Board game night").tap()
+        let date = try sampleDate(daysFromToday: -1)
+        openArchivedBoardGame()
+        assertDetailDate(date)
+
         app.buttons["Edit event"].tap()
+        let updatedNotes = try editBoardGameNotes()
         app.buttons["Save changes"].tap()
-        XCTAssertTrue(app.alerts.staticTexts["Event date cannot be in the past."].waitForExistence(timeout: 5))
-        app.alerts.buttons["OK"].tap()
+        XCTAssertTrue(app.buttons["Edit event"].waitForExistence(timeout: 5), "Saving notes must accept the historical date")
+        assertDetailDate(date)
+        let savedNotes = app.staticTexts[updatedNotes]
+        scroll(until: savedNotes, direction: .up, fullyVisible: true)
+        XCTAssertTrue(savedNotes.isHittable)
+        attachScreenshot("Saved notes and original past date")
+        app.buttons["Back"].tap()
+        XCTAssertTrue(app.buttons["Past"].isSelected)
+        XCTAssertTrue(card(boardGameTitle).waitForExistence(timeout: 5))
 
         launch(reset: false)
         XCTAssertTrue(card("Coffee and a good book").waitForExistence(timeout: 10))
-        XCTAssertFalse(card("Board game night").exists)
+        XCTAssertFalse(card(boardGameTitle).exists)
         app.buttons["Past"].tap()
-        XCTAssertTrue(card("Board game night").waitForExistence(timeout: 5))
+        XCTAssertTrue(card(boardGameTitle).waitForExistence(timeout: 5))
+        attachScreenshot("Edited event in Past after relaunch")
+        card(boardGameTitle).tap()
+        assertDetailDate(date)
+        XCTAssertTrue(savedNotes.exists)
+    }
+
+    func testArchivedDateEditReordersPastAndPersists() throws {
+        launch(reset: true)
+        let originalDate = try sampleDate(daysFromToday: -1)
+        let earlierDate = try sampleDate(daysFromToday: -35)
+        openArchivedBoardGame()
+        app.buttons["Edit event"].tap()
+        try selectDetailDate(earlierDate, from: originalDate)
+        app.buttons["Save changes"].tap()
+        XCTAssertTrue(app.buttons["Edit event"].waitForExistence(timeout: 5))
+        assertDetailDate(earlierDate)
+        app.buttons["Back"].tap()
+        assertBoardGameFollowsLakesideInPast()
+
+        launch(reset: false)
+        XCTAssertTrue(card("Coffee and a good book").waitForExistence(timeout: 10))
+        XCTAssertFalse(card(boardGameTitle).exists)
+        openArchivedBoardGame()
+        assertDetailDate(earlierDate)
+        app.buttons["Back"].tap()
+        assertBoardGameFollowsLakesideInPast()
+    }
+
+    func testInvalidAndCancelledPastEditsPreserveOriginalData() throws {
+        launch(reset: true)
+        let originalDate = try sampleDate(daysFromToday: -1)
+        let today = try sampleDate(daysFromToday: 0)
+        openArchivedBoardGame()
+        app.buttons["Edit event"].tap()
+        try selectDetailDate(today, from: originalDate)
+        let name = app.textFields["event-title-editor"]
+        scroll(until: name, direction: .down, fullyVisible: true)
+        name.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: boardGameTitle.count))
+        app.buttons["Save changes"].tap()
+        XCTAssertTrue(app.alerts.staticTexts["Event name cannot be empty."].waitForExistence(timeout: 5))
+        app.alerts.buttons["OK"].tap()
+        XCTAssertTrue(app.buttons["Save changes"].exists)
+
+        launch(reset: false)
+        openArchivedBoardGame()
+        assertDetailDate(originalDate)
+        XCTAssertTrue(app.staticTexts[boardGameNotes].exists)
+
+        app.buttons["Edit event"].tap()
+        try selectDetailDate(today, from: originalDate)
+        _ = try editBoardGameNotes()
+        app.buttons["xmark"].tap()
+        XCTAssertTrue(app.buttons["Edit event"].waitForExistence(timeout: 5))
+        assertDetailDate(originalDate)
+        XCTAssertTrue(app.staticTexts[boardGameNotes].exists)
+
+        launch(reset: false)
+        openArchivedBoardGame()
+        assertDetailDate(originalDate)
+        XCTAssertTrue(app.staticTexts[boardGameNotes].exists)
+    }
+
+    private func openArchivedBoardGame() {
+        XCTAssertTrue(app.buttons["Past"].waitForExistence(timeout: 10))
+        app.buttons["Past"].tap()
+        XCTAssertTrue(card(boardGameTitle).waitForExistence(timeout: 5))
+        card(boardGameTitle).tap()
+        XCTAssertTrue(app.buttons["Edit event"].waitForExistence(timeout: 5))
+    }
+
+    private func sampleDate(daysFromToday: Int) throws -> Date {
+        let calendar = Calendar.current
+        return try XCTUnwrap(calendar.date(byAdding: .day, value: daysFromToday, to: calendar.startOfDay(for: Date())))
+    }
+
+    private func editBoardGameNotes() throws -> String {
+        let notes = app.textViews.matching(NSPredicate(format: "value == %@", boardGameNotes)).firstMatch
+        scroll(until: notes, direction: .up, fullyVisible: true)
+        XCTAssertTrue(notes.isHittable)
+        let editor = app.textViews.element(boundBy: 0)
+        notes.tap()
+        editor.typeText(" Game scores recorded. ")
+        let updated = try XCTUnwrap(editor.value as? String).trimmingCharacters(in: .whitespacesAndNewlines)
+        XCTAssertTrue(updated.contains("Game scores recorded."))
+        return updated
+    }
+
+    private func assertBoardGameFollowsLakesideInPast() {
+        XCTAssertTrue(app.buttons["Past"].isSelected)
+        let lakeside = card("Lakeside sketching afternoon")
+        let boardGame = card(boardGameTitle)
+        XCTAssertTrue(lakeside.waitForExistence(timeout: 5))
+        XCTAssertTrue(boardGame.waitForExistence(timeout: 5))
+        XCTAssertLessThan(lakeside.frame.minY, boardGame.frame.minY)
+    }
+
+    private func assertDetailDate(_ date: Date) {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US")
+        formatter.dateFormat = "EEEE, MMMM d, yyyy"
+        XCTAssertTrue(app.staticTexts[formatter.string(from: date)].waitForExistence(timeout: 5))
     }
 
     private func assertArchivedEventReschedules(to targetDate: Date) throws {
-        let title = "Board game night"
         launch(reset: true)
-        app.buttons["Past"].tap()
-        XCTAssertTrue(card(title).waitForExistence(timeout: 5))
-        card(title).tap()
+        openArchivedBoardGame()
         app.buttons["Edit event"].tap()
+        try selectDetailDate(targetDate, from: sampleDate(daysFromToday: -1))
+        app.buttons["Save changes"].tap()
+        XCTAssertTrue(app.buttons["Edit event"].waitForExistence(timeout: 5))
+        assertDetailDate(targetDate)
+        attachScreenshot("Rescheduled archived event")
+        app.buttons["Back"].tap()
+        XCTAssertTrue(app.buttons["Past"].isSelected)
+        XCTAssertTrue(card(boardGameTitle).waitForNonExistence(timeout: 5), "A rescheduled event must leave Past")
+        XCTAssertTrue(card("Lakeside sketching afternoon").exists)
+        app.buttons["Future"].tap()
+        scroll(until: card(boardGameTitle), direction: .up)
+        XCTAssertTrue(card(boardGameTitle).isHittable)
+        XCTAssertEqual(cards(boardGameTitle).count, 1)
+        attachScreenshot("Rescheduled event in Future")
+
+        launch(reset: false)
+        XCTAssertTrue(card("Coffee and a good book").waitForExistence(timeout: 10))
+        scroll(until: card(boardGameTitle), direction: .up)
+        XCTAssertTrue(card(boardGameTitle).isHittable)
+        XCTAssertEqual(cards(boardGameTitle).count, 1)
+        card(boardGameTitle).tap()
+        assertDetailDate(targetDate)
+        app.buttons["Back"].tap()
+        app.buttons["Past"].tap()
+        XCTAssertTrue(card("Lakeside sketching afternoon").waitForExistence(timeout: 5))
+        XCTAssertFalse(card(boardGameTitle).exists)
+    }
+
+    private func selectDetailDate(_ targetDate: Date, from originalDate: Date) throws {
         let picker = app.datePickers.firstMatch
         scroll(until: picker, direction: .up)
         XCTAssertTrue(picker.isHittable)
         picker.tap()
 
+        let calendar = Calendar.current
+        let originalMonth = try XCTUnwrap(calendar.dateInterval(of: .month, for: originalDate)).start
+        let targetMonth = try XCTUnwrap(calendar.dateInterval(of: .month, for: targetDate)).start
+        let monthOffset = try XCTUnwrap(calendar.dateComponents([.month], from: originalMonth, to: targetMonth).month)
+        let nextMonth = app.buttons["Next Month"]
+        XCTAssertTrue(nextMonth.waitForExistence(timeout: 5))
+        let step = monthOffset < 0 ? app.buttons["Previous Month"] : nextMonth
+        for _ in 0..<abs(monthOffset) { step.tap() }
+
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US")
         formatter.dateFormat = "EEEE, MMMM d"
         let targetDay = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", formatter.string(from: targetDate))).firstMatch
-        if Calendar.current.isDateInToday(targetDate) {
-            // A past picker value is displayed as today; change it before selecting today.
-            let tomorrow = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: 1, to: targetDate))
-            let tomorrowDay = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", formatter.string(from: tomorrow))).firstMatch
-            if !tomorrowDay.waitForExistence(timeout: 2) {
-                app.buttons["Next Month"].tap()
-            }
-            XCTAssertTrue(tomorrowDay.waitForExistence(timeout: 5))
-            tomorrowDay.tap()
-            if !targetDay.waitForExistence(timeout: 2) {
-                app.buttons["Previous Month"].tap()
-            }
-        }
-        for _ in 0..<3 {
-            if targetDay.waitForExistence(timeout: 2) { break }
-            app.buttons["Next Month"].tap()
-        }
         XCTAssertTrue(targetDay.waitForExistence(timeout: 5), app.debugDescription)
         targetDay.tap()
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
-        XCTAssertTrue(app.buttons["Next Month"].waitForNonExistence(timeout: 5))
-        app.buttons["Save changes"].tap()
-        XCTAssertTrue(app.buttons["Edit event"].waitForExistence(timeout: 5), app.debugDescription)
-        formatter.dateFormat = "EEEE, MMMM d, yyyy"
-        XCTAssertTrue(app.staticTexts[formatter.string(from: targetDate)].waitForExistence(timeout: 5))
-        attachScreenshot("Rescheduled archived event")
-        app.buttons["Back"].tap()
-        XCTAssertTrue(app.buttons["Past"].isSelected)
-        XCTAssertTrue(card(title).waitForNonExistence(timeout: 5), "A rescheduled event must leave Past")
-        XCTAssertTrue(card("Lakeside sketching afternoon").exists)
-        app.buttons["Future"].tap()
-        scroll(until: card(title), direction: .up)
-        XCTAssertTrue(card(title).isHittable)
-        XCTAssertEqual(cards(title).count, 1)
-        attachScreenshot("Rescheduled event in Future")
-
-        launch(reset: false)
-        XCTAssertTrue(card("Coffee and a good book").waitForExistence(timeout: 10))
-        scroll(until: card(title), direction: .up)
-        XCTAssertTrue(card(title).isHittable)
-        XCTAssertEqual(cards(title).count, 1)
-        card(title).tap()
-        XCTAssertTrue(app.staticTexts[formatter.string(from: targetDate)].waitForExistence(timeout: 5))
-        app.buttons["Back"].tap()
-        app.buttons["Past"].tap()
-        XCTAssertTrue(card("Lakeside sketching afternoon").waitForExistence(timeout: 5))
-        XCTAssertFalse(card(title).exists)
+        XCTAssertTrue(nextMonth.waitForNonExistence(timeout: 5))
     }
 
     private enum ScrollDirection { case up, down }

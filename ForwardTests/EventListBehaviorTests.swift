@@ -202,26 +202,40 @@ final class EventListBehaviorTests: EventListTestCase {
         try assertArchivedEdit(daysFromToday: 2)
     }
 
-    func testEditBeforeTodayIsRejectedWithoutSaving() async throws {
+    func testHistoricalDateEditReordersPastAndPersists() async throws {
         let calendar = testCalendar
         let now = testNow
         let today = calendar.startOfDay(for: now)
-        let container = try store(count: 0)
-        let context = ModelContext(container)
-        let event = Event(title: "Original", emoji: "🌙", date: today)
-        context.insert(event)
-        try context.save()
-        let model = EventListViewModel(modelContext: context, now: { now }, calendar: { calendar })
-        let invalidEdit = rescheduledEdit(to: today.addingTimeInterval(-1))
+        let target = today.addingTimeInterval(-7200)
+        let configuration = try makeStoreConfiguration()
+        let orderedIDs = try withLocalStore(configuration) { context in
+            let event = Event(title: "Original", emoji: "🌙", date: today.addingTimeInterval(-1))
+            let otherPast = Event(title: "Other Past", emoji: "🌙", date: today.addingTimeInterval(-3600))
+            let future = Event(title: "Today", emoji: "☀️", date: today)
+            for row in [event, otherPast, future] { context.insert(row) }
+            try context.save()
+            let model = EventListViewModel(modelContext: context, now: { now }, calendar: { calendar })
+            model.setFilter(.past)
+            XCTAssertEqual(model.events.map(\.id), [event.id, otherPast.id])
 
-        XCTAssertThrowsError(try model.saveEdit(invalidEdit, for: event)) { error in
-            XCTAssertEqual(error as? EventEditError, .dateInPast)
+            try model.saveEdit(rescheduledEdit(to: target), for: event)
+
+            XCTAssertEqual(model.events.map(\.id), [otherPast.id, event.id])
+            model.setFilter(.future)
+            XCTAssertEqual(model.events.map(\.id), [future.id])
+            return [otherPast.id, event.id, future.id]
         }
-        XCTAssertFalse(context.hasChanges)
-        XCTAssertEqual(model.events.map(\.id), [event.id])
-        XCTAssertEqual(event.title, "Original")
-        XCTAssertEqual(event.date, today)
-        XCTAssertEqual(try ModelContext(container).fetch(FetchDescriptor<Event>()).first?.date, today)
+
+        try withLocalStore(configuration) { context in
+            let model = EventListViewModel(modelContext: context, now: { now }, calendar: { calendar })
+            XCTAssertEqual(model.events.map(\.id), [orderedIDs[2]])
+            model.setFilter(.past)
+            XCTAssertEqual(model.events.map(\.id), Array(orderedIDs.prefix(2)))
+            let edited = try XCTUnwrap(model.events.last)
+            XCTAssertEqual(edited.date, target)
+            XCTAssertEqual(edited.title, "Rescheduled")
+            XCTAssertTrue(edited.isArchived)
+        }
     }
 
     func testFailedEditRestoresFieldsAndOverdueFlagsAndCanRetry() async throws {

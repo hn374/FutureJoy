@@ -14,8 +14,9 @@ FutureJoy for compatibility.
 - Browse **Future** events in date order, with the nearest event first, or switch
   to **Past** to see archived events with the most recent first.
 - Open an event for a detailed countdown and edit its title, emoji, date,
-  location, or notes. Rescheduling an archived event to today or later returns
-  it to Future.
+  location, or notes. Edit a past event while keeping its date, or choose
+  a different date. Events dated before today stay in Past. Events rescheduled
+  to today or later appear in Future.
 - Delete one event or select several and confirm a bulk deletion.
 - Keep events across launches with SwiftData. Normal mode attempts CloudKit;
   simulator sample mode uses isolated local stores.
@@ -243,6 +244,9 @@ The focused UI tests are:
 - `SimulatorSampleDataUITests/testProfilesSwitchPersistAndResetIndependently`
 - `SimulatorSampleDataUITests/testSampleEditsAndDeletionPersistUntilExplicitReset`
 - `SimulatorSampleDataUITests/testSwitchingModesAndResetPreserveNormalEvents`
+- `SimulatorSampleDataUITests/testArchivedNotesEditKeepsDateAndPersistsInPast`
+- `SimulatorSampleDataUITests/testArchivedDateEditReordersPastAndPersists`
+- `SimulatorSampleDataUITests/testInvalidAndCancelledPastEditsPreserveOriginalData`
 - `SimulatorSampleDataUITests/testArchivedEventRescheduledToFutureMovesListsAndPersists`
 - `SimulatorSampleDataUITests/testArchivedEventRescheduledToTodayMovesListsAndPersists`
 

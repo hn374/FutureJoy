@@ -19,6 +19,9 @@ test_filters=(
   -only-testing:ForwardUITests/SimulatorSampleDataUITests/testProfilesSwitchPersistAndResetIndependently
   -only-testing:ForwardUITests/SimulatorSampleDataUITests/testSampleEditsAndDeletionPersistUntilExplicitReset
   -only-testing:ForwardUITests/SimulatorSampleDataUITests/testSwitchingModesAndResetPreserveNormalEvents
+  -only-testing:ForwardUITests/SimulatorSampleDataUITests/testArchivedNotesEditKeepsDateAndPersistsInPast
+  -only-testing:ForwardUITests/SimulatorSampleDataUITests/testArchivedDateEditReordersPastAndPersists
+  -only-testing:ForwardUITests/SimulatorSampleDataUITests/testInvalidAndCancelledPastEditsPreserveOriginalData
   -only-testing:ForwardUITests/SimulatorSampleDataUITests/testArchivedEventRescheduledToFutureMovesListsAndPersists
   -only-testing:ForwardUITests/SimulatorSampleDataUITests/testArchivedEventRescheduledToTodayMovesListsAndPersists
 )
@@ -70,10 +73,11 @@ required_unit_tests = {
     "ForwardTests/LegacyEventRecoveryTests/testRepeatedReadsPreserveEveryVersion",
     "ForwardTests/LegacyEventRecoveryTests/testPrimaryEditsAndDeletionsSurviveLegacyReview",
     "ForwardTests/EventDraftLifecycleTests/testPreparedLegacyEditMovesListsAndPersists",
-    "ForwardTests/EventDraftLifecycleTests/testLifecycleRejectsPreparedEditAfterCalendarDayChanges",
+    "ForwardTests/EventDraftLifecycleTests/testHistoricalContentEditKeepsExactDateAndPersists",
+    "ForwardTests/EventDraftLifecycleTests/testPreparedEditUsesCalendarDayAtSaveAcrossDST",
     "ForwardTests/EventListBehaviorTests/testArchivedEditToLaterDateMovesToFutureAndPersists",
     "ForwardTests/EventListBehaviorTests/testArchivedEditToTodayMovesToFutureAndPersists",
-    "ForwardTests/EventListBehaviorTests/testEditBeforeTodayIsRejectedWithoutSaving",
+    "ForwardTests/EventListBehaviorTests/testHistoricalDateEditReordersPastAndPersists",
     "ForwardTests/EventListBehaviorTests/testFailedEditRestoresFieldsAndOverdueFlagsAndCanRetry",
     "ForwardTests/EventListBehaviorTests/testFailedPostSaveListReadKeepsSnapshotUntilHomeRefresh",
     "ForwardTests/EventDeleteConfirmationTests/testSingleFreezesIDAndTitle",
@@ -92,7 +96,8 @@ required_unit_tests = {
     "ForwardTests/EventDraftTests/testTouchedEditingNormalizesAndRejectsBlankEmoji",
     "ForwardTests/EventDraftTests/testPreparationKeepsCompleteCharacters",
     "ForwardTests/EventDraftTests/testValidationPrecedence",
-    "ForwardTests/EventDraftTests/testSavePreparationRechecksCurrentDay",
+    "ForwardTests/EventDraftTests/testCreationPreparationRechecksCurrentDay",
+    "ForwardTests/EventDraftTests/testEditingPreparesExactHistoricalDate",
     "ForwardTests/EventCalendarDayTests/testTodayAcceptsEarlierTimeAndRejectsYesterday",
     "ForwardTests/EventCalendarDayTests/testCalendarDayBoundariesAcrossTimeZonesDSTLeapAndYear",
     "ForwardTests/EventListBehaviorTests/testEventCardsTruncateLongTitlesAndKeepMetadataReadable",
