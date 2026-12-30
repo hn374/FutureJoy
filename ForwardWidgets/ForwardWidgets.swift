@@ -81,6 +81,7 @@ private struct WidgetContent: View {
     let isSmall: Bool
     @Environment(\.widgetRenderingMode) private var renderingMode
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var usesPurpleBackground: Bool { isSmall && renderingMode == .fullColor }
     private var foreground: Color { usesPurpleBackground ? .white : .primary }
@@ -229,15 +230,21 @@ private struct WidgetContent: View {
 
     private func emptyState(isUnavailable: Bool) -> some View {
         VStack(alignment: isSmall ? .leading : .center, spacing: 7) {
-            Image(systemName: isUnavailable ? "arrow.up.right.app" : "plus.circle.fill")
-                .font(.title2)
-                .widgetAccentable()
-                .accessibilityHidden(true)
+            if !isSmall || !dynamicTypeSize.isAccessibilitySize {
+                Image(systemName: isUnavailable ? "arrow.up.right.app" : "plus.circle.fill")
+                    .font(.title2)
+                    .widgetAccentable()
+                    .accessibilityHidden(true)
+            }
             Text(isUnavailable ? "Open Forward" : "No upcoming events")
                 .font(.subheadline.weight(.bold))
+                .lineLimit(isSmall ? 3 : 2)
+                .minimumScaleFactor(0.65)
             Text(isUnavailable ? "Load your events" : "Add an event")
                 .font(.caption)
                 .foregroundStyle(secondaryForeground)
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
         }
         .multilineTextAlignment(isSmall ? .leading : .center)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isSmall ? .leading : .center)
